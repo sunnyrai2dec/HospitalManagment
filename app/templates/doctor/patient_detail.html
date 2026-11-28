@@ -1,0 +1,625 @@
+{% extends "base.html" %}
+
+{% block title %}Medical Chart: {{ patient.patient_code }}{% endblock %}
+
+{% block nav_links %}
+<a href="/doctor" class="px-3 py-2 rounded-lg text-sm font-semibold text-slate-300 hover:text-white hover:bg-slate-800">
+    <i class="fa-solid fa-user-doctor mr-1.5"></i> Clinical Overview
+</a>
+<a href="/doctor/icu" class="px-3 py-2 rounded-lg text-sm font-semibold text-slate-300 hover:text-white hover:bg-slate-800">
+    <i class="fa-solid fa-heart-pulse mr-1.5"></i> Doctor for ICU Console
+</a>
+{% endblock %}
+
+{% block content %}
+<div class="space-y-6">
+    <!-- Breadcrumb & Back Button -->
+    <div class="flex items-center justify-between">
+        <a href="/doctor" class="inline-flex items-center space-x-1.5 text-xs font-bold text-sky-600 hover:text-sky-800">
+            <i class="fa-solid fa-arrow-left"></i>
+            <span>Back to Inpatients List</span>
+        </a>
+        <span class="text-xs text-slate-400 font-mono">Admission ID: #{{ patient.id }}</span>
+    </div>
+
+    {% if message %}
+    <div class="p-4 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-semibold flex items-center justify-between">
+        <span><i class="fa-solid fa-circle-check text-emerald-600 mr-2"></i> {{ message }}</span>
+        <button type="button" onclick="this.parentElement.style.display='none'" class="text-emerald-700 hover:text-emerald-950"><i class="fa-solid fa-xmark"></i></button>
+    </div>
+    {% endif %}
+
+    <!-- Patient Master Header (De-Identified) -->
+    <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-6 relative overflow-hidden">
+        <div class="flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
+            <div>
+                <div class="flex items-center space-x-3">
+                    <span class="p-3 rounded-2xl bg-sky-100 text-sky-700 font-mono text-xl font-black">
+                        <i class="fa-solid fa-id-card-clip"></i>
+                    </span>
+                    <div>
+                        <div class="flex items-center space-x-2">
+                            <h1 class="text-2xl font-black font-mono text-slate-900">{{ patient.patient_code }}</h1>
+                            <span class="px-2.5 py-0.5 rounded-full text-xs font-bold uppercase
+                                {% if patient.current_recovery_status == 'Critical' %}badge-critical
+                                {% elif patient.current_recovery_status == 'Intensive Monitoring' %}badge-monitoring
+                                {% elif patient.current_recovery_status == 'Guarded' %}badge-guarded
+                                {% elif patient.current_recovery_status == 'Stable' %}badge-stable
+                                {% elif patient.current_recovery_status == 'Improving' %}badge-improving
+                                {% elif patient.current_recovery_status == 'Discharge Ready' %}badge-ready
+                                {% else %}badge-discharged{% endif %}">
+                                {{ patient.current_recovery_status }}
+                            </span>
+                            {% if patient.is_icu %}
+                            <span class="px-2 py-0.5 rounded-full text-xs font-bold bg-rose-100 text-rose-800 border border-rose-300">
+                                <i class="fa-solid fa-heart-pulse mr-1"></i> ICU
+                            </span>
+                            {% endif %}
+                            {% if patient.ventilator_support %}
+                            <span class="px-2 py-0.5 rounded-full text-xs font-bold bg-purple-100 text-purple-800 border border-purple-300">
+                                <i class="fa-solid fa-lungs mr-1"></i> Ventilator
+                            </span>
+                            {% endif %}
+                        </div>
+                        <p class="text-xs text-slate-500 mt-0.5">
+                            De-Identified Inpatient &bull; Demographics: <strong class="text-slate-800">{{ patient.biological_sex }}</strong>, Age Group <strong class="text-slate-800">{{ patient.age_group }}</strong> &bull; Blood Group: <strong class="text-slate-900">{{ patient.blood_group }}</strong>
+                        </p>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Recovery Gauge -->
+            <div class="flex items-center space-x-4 bg-slate-50 p-3 rounded-2xl border border-slate-200">
+                <div class="text-right">
+                    <span class="text-[10px] font-bold uppercase text-slate-400 block">Recovery Score</span>
+                    <span class="text-2xl font-black {% if patient.recovery_score < 40 %}text-rose-600{% elif patient.recovery_score < 70 %}text-amber-600{% else %}text-emerald-600{% endif %} font-mono">
+                        {{ patient.recovery_score }}%
+                    </span>
+                </div>
+                <div class="w-24 bg-slate-200 rounded-full h-3 overflow-hidden">
+                    <div class="h-3 rounded-full {% if patient.recovery_score < 40 %}bg-rose-500{% elif patient.recovery_score < 70 %}bg-amber-500{% else %}bg-emerald-500{% endif %}"
+                         style="width: {{ patient.recovery_score }}%"></div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Mapped Facility & Care Team Grid -->
+        <div class="mt-6 pt-6 border-t border-slate-100 grid grid-cols-1 sm:grid-cols-4 gap-4 text-xs">
+            <!-- Room & Bed -->
+            <div class="p-3 rounded-xl bg-slate-50 border border-slate-200">
+                <span class="text-[10px] uppercase font-bold text-slate-400 block">Room & Bed Allocation:</span>
+                <span class="text-sm font-black text-slate-800 block mt-0.5">
+                    <i class="fa-solid fa-door-closed text-sky-600 mr-1"></i> Room {{ patient.room_number or 'N/A' }}
+                </span>
+                <span class="text-slate-500 text-[11px] font-mono block">Bed: {{ patient.bed_number }} (Floor {{ patient.floor }})</span>
+            </div>
+
+            <!-- Attending Doctor -->
+            <div class="p-3 rounded-xl bg-slate-50 border border-slate-200">
+                <span class="text-[10px] uppercase font-bold text-slate-400 block">Attending Physician:</span>
+                <span class="text-sm font-bold text-slate-800 block mt-0.5">
+                    <i class="fa-solid fa-user-doctor text-blue-600 mr-1"></i> {{ patient.primary_doc_name or 'Unassigned' }}
+                </span>
+                <span class="text-slate-500 text-[11px] block">Primary Medical In-charge</span>
+            </div>
+
+            <!-- ICU Doctor -->
+            <div class="p-3 rounded-xl bg-slate-50 border border-slate-200">
+                <span class="text-[10px] uppercase font-bold text-slate-400 block">ICU Doctor In-Charge:</span>
+                {% if patient.is_icu %}
+                <span class="text-sm font-bold text-rose-700 block mt-0.5">
+                    <i class="fa-solid fa-heart-pulse text-rose-600 mr-1"></i> {{ patient.icu_doc_name or 'Dr. Intensivist (ICU)' }}
+                </span>
+                <span class="text-rose-600 text-[11px] block font-semibold">Dedicated Critical Care</span>
+                {% else %}
+                <span class="text-slate-400 text-xs block mt-1">Not in ICU</span>
+                {% endif %}
+            </div>
+
+            <!-- Assigned Room Nurse -->
+            <div class="p-3 rounded-xl bg-slate-50 border border-slate-200">
+                <span class="text-[10px] uppercase font-bold text-slate-400 block">Dedicated Room Nurse:</span>
+                {% if assigned_nurse %}
+                <span class="text-sm font-bold text-teal-800 block mt-0.5">
+                    <i class="fa-solid fa-user-nurse text-teal-600 mr-1"></i> {{ assigned_nurse.display_title }}
+                </span>
+                <span class="text-teal-700 text-[11px] block font-semibold">{{ assigned_nurse.shift }} Shift Roster</span>
+                {% else %}
+                <span class="text-amber-600 text-xs block mt-1 font-semibold">No nurse currently assigned</span>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+
+    <!-- Quick Action Bar -->
+    <div class="flex flex-wrap items-center gap-3">
+        <button type="button" onclick="document.getElementById('addDiagnosisModal').classList.remove('hidden')" class="px-4 py-2 bg-sky-600 hover:bg-sky-500 text-white rounded-xl text-xs font-bold transition shadow flex items-center space-x-1.5">
+            <i class="fa-solid fa-stethoscope"></i>
+            <span>Add Diagnosis</span>
+        </button>
+
+        <button type="button" onclick="document.getElementById('prescribeModal').classList.remove('hidden')" class="px-4 py-2 bg-indigo-600 hover:bg-indigo-500 text-white rounded-xl text-xs font-bold transition shadow flex items-center space-x-1.5">
+            <i class="fa-solid fa-pills"></i>
+            <span>Prescribe Medicine</span>
+        </button>
+
+        <button type="button" onclick="document.getElementById('recoveryModal').classList.remove('hidden')" class="px-4 py-2 bg-emerald-600 hover:bg-emerald-500 text-white rounded-xl text-xs font-bold transition shadow flex items-center space-x-1.5">
+            <i class="fa-solid fa-heart-pulse"></i>
+            <span>Update Recovery & Vitals</span>
+        </button>
+    </div>
+
+    <!-- Clinical Chart Tabs Grid -->
+    <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+        <!-- Column 1: Diagnoses Management -->
+        <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-6 flex flex-col justify-between">
+            <div>
+                <div class="flex items-center justify-between pb-3 border-b border-slate-200">
+                    <h3 class="text-sm font-bold uppercase tracking-wider text-slate-800 flex items-center space-x-2">
+                        <i class="fa-solid fa-file-waveform text-sky-600"></i>
+                        <span>Clinical Diagnoses</span>
+                    </h3>
+                    <span class="text-xs font-bold text-slate-400 font-mono">{{ diagnoses | length }} Recorded</span>
+                </div>
+
+                <div class="mt-4 space-y-3">
+                    {% for d in diagnoses %}
+                    <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200 text-xs">
+                        <div class="flex items-start justify-between">
+                            <span class="font-bold text-slate-900 text-sm">{{ d.diagnosis_title }}</span>
+                            <span class="font-mono text-[11px] px-2 py-0.5 rounded bg-sky-100 text-sky-800 font-bold">{{ d.icd_code }}</span>
+                        </div>
+                        <div class="mt-1 flex items-center space-x-2 text-[11px]">
+                            <span class="px-2 py-0.5 rounded bg-slate-200 text-slate-700 font-semibold">{{ d.category }}</span>
+                            <span class="px-2 py-0.5 rounded font-bold
+                                {% if d.severity == 'Critical' %}bg-rose-100 text-rose-800
+                                {% elif d.severity == 'Severe' %}bg-orange-100 text-orange-800
+                                {% else %}bg-slate-200 text-slate-700{% endif %}">
+                                {{ d.severity }}
+                            </span>
+                        </div>
+                        <p class="text-slate-600 mt-2 font-medium"><strong>Symptoms:</strong> {{ d.symptoms_summary }}</p>
+                        {% if d.diagnostic_tests %}
+                        <p class="text-slate-500 mt-1 text-[11px]"><strong>Tests:</strong> {{ d.diagnostic_tests }}</p>
+                        {% endif %}
+                        {% if d.clinical_notes %}
+                        <p class="text-slate-500 mt-1 text-[11px] italic bg-white p-2 rounded border border-slate-100">
+                            "{{ d.clinical_notes }}"
+                        </p>
+                        {% endif %}
+                        <span class="text-[10px] text-slate-400 block mt-2 font-mono">By {{ d.doctor_name }} &bull; {{ d.diagnosis_date }}</span>
+                    </div>
+                    {% else %}
+                    <p class="text-slate-400 text-xs italic text-center py-6">No clinical diagnoses recorded yet.</p>
+                    {% endfor %}
+                </div>
+            </div>
+        </div>
+
+        <!-- Column 2: Prescriptions & Administration Management -->
+        <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-6 flex flex-col justify-between">
+            <div>
+                <div class="flex items-center justify-between pb-3 border-b border-slate-200">
+                    <h3 class="text-sm font-bold uppercase tracking-wider text-slate-800 flex items-center space-x-2">
+                        <i class="fa-solid fa-pills text-indigo-600"></i>
+                        <span>Medications & Prescriptions</span>
+                    </h3>
+                    <span class="text-xs font-bold text-slate-400 font-mono">{{ prescriptions | length }} Active</span>
+                </div>
+
+                <div class="mt-4 space-y-3">
+                    {% for pr in prescriptions %}
+                    <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200 text-xs">
+                        <div class="flex items-start justify-between">
+                            <div>
+                                <span class="font-bold text-slate-900 text-sm block">{{ pr.generic_name }}</span>
+                                <span class="text-[10px] text-slate-500">{{ pr.med_category }} &bull; {{ pr.dosage_form }}</span>
+                            </div>
+                            <span class="px-2 py-0.5 rounded text-[10px] font-bold bg-emerald-100 text-emerald-800">{{ pr.status }}</span>
+                        </div>
+                        <div class="mt-2 text-slate-700 font-medium">
+                            <span>Dosage: <strong class="text-slate-900">{{ pr.dosage }}</strong> ({{ pr.frequency }})</span>
+                            <span class="block text-slate-500">Route: {{ pr.route }}</span>
+                        </div>
+                        {% if pr.special_instructions %}
+                        <p class="text-slate-600 mt-1 text-[11px] bg-white p-2 rounded border border-slate-100">
+                            <i class="fa-solid fa-circle-info text-indigo-500 mr-1"></i> {{ pr.special_instructions }}
+                        </p>
+                        {% endif %}
+
+                        <!-- Nurse Dose Administer Button -->
+                        <div class="mt-3 pt-2 border-t border-slate-200 flex items-center justify-between">
+                            <span class="text-[10px] text-slate-400">Dr. {{ pr.doctor_name }}</span>
+                            <button type="button" onclick="openAdministerModal('{{ pr.id }}', '{{ pr.generic_name }}', '{{ pr.dosage }}')" class="px-2.5 py-1 text-[11px] font-bold bg-teal-600 hover:bg-teal-500 text-white rounded-lg transition shadow-sm flex items-center space-x-1">
+                                <i class="fa-solid fa-check"></i>
+                                <span>Log Dose Administered</span>
+                            </button>
+                        </div>
+                    </div>
+                    {% else %}
+                    <p class="text-slate-400 text-xs italic text-center py-6">No active prescriptions.</p>
+                    {% endfor %}
+                </div>
+
+                <!-- Recent Administered Doses -->
+                {% if admin_logs %}
+                <div class="mt-6 pt-4 border-t border-slate-200">
+                    <h4 class="text-xs font-bold uppercase text-slate-600 mb-2">Recent Nurse Administration Log:</h4>
+                    <div class="space-y-1.5 max-h-48 overflow-y-auto pr-1">
+                        {% for al in admin_logs %}
+                        <div class="p-2 rounded-lg bg-teal-50/60 border border-teal-100 text-[11px] flex items-start justify-between">
+                            <div>
+                                <span class="font-bold text-teal-900">{{ al.generic_name }}</span>: {{ al.dose_given }}
+                                <span class="text-teal-700 block text-[10px]">Given by {{ al.nurse_name }} {% if al.notes %}&bull; "{{ al.notes }}"{% endif %}</span>
+                            </div>
+                            <span class="font-mono text-[10px] text-slate-400">{{ al.administered_at }}</span>
+                        </div>
+                        {% endfor %}
+                    </div>
+                </div>
+                {% endif %}
+            </div>
+        </div>
+
+        <!-- Column 3: Recovery Status & Vitals Progression -->
+        <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-6 flex flex-col justify-between" id="vitals">
+            <div>
+                <div class="flex items-center justify-between pb-3 border-b border-slate-200">
+                    <h3 class="text-sm font-bold uppercase tracking-wider text-slate-800 flex items-center space-x-2">
+                        <i class="fa-solid fa-chart-line text-emerald-600"></i>
+                        <span>Recovery & Vitals History</span>
+                    </h3>
+                    <span class="text-xs font-bold text-slate-400 font-mono">{{ recovery_logs | length }} Records</span>
+                </div>
+
+                <div class="mt-4 space-y-3 max-h-[600px] overflow-y-auto pr-1">
+                    {% for rl in recovery_logs %}
+                    <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200 text-xs">
+                        <div class="flex items-center justify-between">
+                            <span class="px-2 py-0.5 rounded text-[10px] font-bold
+                                {% if rl.status == 'Critical' %}badge-critical
+                                {% elif rl.status == 'Intensive Monitoring' %}badge-monitoring
+                                {% elif rl.status == 'Guarded' %}badge-guarded
+                                {% elif rl.status == 'Stable' %}badge-stable
+                                {% elif rl.status == 'Improving' %}badge-improving
+                                {% elif rl.status == 'Discharge Ready' %}badge-ready
+                                {% else %}badge-discharged{% endif %}">
+                                {{ rl.status }}
+                            </span>
+                            <span class="font-mono text-xs font-bold text-slate-700">Score: {{ rl.recovery_score }}%</span>
+                        </div>
+
+                        <!-- Vitals Pills -->
+                        <div class="mt-2.5 grid grid-cols-3 gap-1.5 text-center text-[10px]">
+                            <div class="p-1 rounded bg-white border border-slate-200">
+                                <span class="text-slate-400 block">HR</span>
+                                <span class="font-bold font-mono text-slate-800">{{ rl.heart_rate or '--' }} bpm</span>
+                            </div>
+                            <div class="p-1 rounded bg-white border border-slate-200">
+                                <span class="text-slate-400 block">BP</span>
+                                <span class="font-bold font-mono text-slate-800">{{ rl.systolic_bp or '--' }}/{{ rl.diastolic_bp or '--' }}</span>
+                            </div>
+                            <div class="p-1 rounded bg-white border border-slate-200">
+                                <span class="text-slate-400 block">SpO2</span>
+                                <span class="font-bold font-mono text-slate-800">{{ rl.spo2_percent or '--' }}%</span>
+                            </div>
+                            <div class="p-1 rounded bg-white border border-slate-200">
+                                <span class="text-slate-400 block">Temp</span>
+                                <span class="font-bold font-mono text-slate-800">{{ rl.temperature_c or '--' }} &deg;C</span>
+                            </div>
+                            <div class="p-1 rounded bg-white border border-slate-200">
+                                <span class="text-slate-400 block">RR</span>
+                                <span class="font-bold font-mono text-slate-800">{{ rl.respiratory_rate or '--' }}/min</span>
+                            </div>
+                            <div class="p-1 rounded bg-white border border-slate-200">
+                                <span class="text-slate-400 block">Sensorium</span>
+                                <span class="font-bold text-slate-800 truncate block">{{ rl.consciousness_level or 'Alert' }}</span>
+                            </div>
+                        </div>
+
+                        {% if rl.clinical_summary %}
+                        <p class="text-slate-600 mt-2 text-[11px] bg-white p-2 rounded border border-slate-100 italic">
+                            "{{ rl.clinical_summary }}"
+                        </p>
+                        {% endif %}
+
+                        <span class="text-[10px] text-slate-400 block mt-2 font-mono">Recorded by: {{ rl.recorded_by_name or 'Medical Team' }} &bull; {{ rl.recorded_at }}</span>
+                    </div>
+                    {% else %}
+                    <p class="text-slate-400 text-xs italic text-center py-6">No recovery progression logs recorded.</p>
+                    {% endfor %}
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Modal: Add Clinical Diagnosis -->
+<div id="addDiagnosisModal" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-lg w-full p-6 shadow-2xl border border-slate-200">
+        <div class="flex items-center justify-between pb-3 border-b border-slate-200">
+            <h3 class="text-base font-bold text-slate-900 flex items-center space-x-2">
+                <i class="fa-solid fa-stethoscope text-sky-600"></i>
+                <span>Add Clinical Diagnosis</span>
+            </h3>
+            <button type="button" onclick="document.getElementById('addDiagnosisModal').classList.add('hidden')" class="text-slate-400 hover:text-slate-600">
+                <i class="fa-solid fa-xmark text-lg"></i>
+            </button>
+        </div>
+        <form action="/doctor/patient/{{ patient.id }}/diagnosis" method="POST" class="mt-4 space-y-4">
+            <div>
+                <label for="diagnosis_title" class="block text-xs font-bold uppercase text-slate-700 mb-1">Diagnosis Title:</label>
+                <input type="text" name="diagnosis_title" id="diagnosis_title" required placeholder="e.g. Acute Cor Pulmonale or Sepsis secondary to Pyelonephritis" class="w-full text-xs font-semibold rounded-xl border border-slate-300 p-2.5">
+            </div>
+
+            <div class="grid grid-cols-3 gap-3">
+                <div>
+                    <label for="icd_code" class="block text-xs font-bold uppercase text-slate-700 mb-1">ICD-10 Code:</label>
+                    <input type="text" name="icd_code" id="icd_code" required placeholder="e.g. I26.0 or A41.9" class="w-full text-xs font-semibold rounded-xl border border-slate-300 p-2.5 font-mono">
+                </div>
+                <div>
+                    <label for="category" class="block text-xs font-bold uppercase text-slate-700 mb-1">Category:</label>
+                    <select name="category" id="category" required class="w-full text-xs font-semibold rounded-xl border border-slate-300 p-2.5">
+                        <option value="Pulmonology">Pulmonology</option>
+                        <option value="Cardiology">Cardiology</option>
+                        <option value="Critical Care">Critical Care</option>
+                        <option value="Infectious Disease">Infectious Disease</option>
+                        <option value="Neurology">Neurology</option>
+                        <option value="General Medicine">General Medicine</option>
+                    </select>
+                </div>
+                <div>
+                    <label for="severity" class="block text-xs font-bold uppercase text-slate-700 mb-1">Severity:</label>
+                    <select name="severity" id="severity" required class="w-full text-xs font-semibold rounded-xl border border-slate-300 p-2.5">
+                        <option value="Critical">Critical</option>
+                        <option value="Severe">Severe</option>
+                        <option value="Moderate">Moderate</option>
+                        <option value="Mild">Mild</option>
+                    </select>
+                </div>
+            </div>
+
+            <div>
+                <label for="symptoms_summary" class="block text-xs font-bold uppercase text-slate-700 mb-1">Clinical Symptoms (De-identified):</label>
+                <input type="text" name="symptoms_summary" id="symptoms_summary" required placeholder="e.g. Severe dyspnea, pleuritic chest discomfort, PaO2/FiO2 ratio < 150" class="w-full text-xs font-semibold rounded-xl border border-slate-300 p-2.5">
+            </div>
+
+            <div>
+                <label for="diagnostic_tests" class="block text-xs font-bold uppercase text-slate-700 mb-1">Diagnostic Workup / Tests:</label>
+                <input type="text" name="diagnostic_tests" id="diagnostic_tests" placeholder="e.g. Chest CT Angiography, D-Dimer, Serial Troponins" class="w-full text-xs font-semibold rounded-xl border border-slate-300 p-2.5">
+            </div>
+
+            <div>
+                <label for="clinical_notes" class="block text-xs font-bold uppercase text-slate-700 mb-1">Doctor's Clinical Notes:</label>
+                <textarea name="clinical_notes" id="clinical_notes" rows="2" placeholder="Clinical impression and treatment goals" class="w-full text-xs font-semibold rounded-xl border border-slate-300 p-2.5"></textarea>
+            </div>
+
+            <div class="flex items-center justify-end space-x-2 pt-2">
+                <button type="button" onclick="document.getElementById('addDiagnosisModal').classList.add('hidden')" class="px-4 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-100 rounded-xl transition">
+                    Cancel
+                </button>
+                <button type="submit" class="px-4 py-2 text-xs font-bold text-white bg-sky-600 hover:bg-sky-500 rounded-xl transition shadow">
+                    Record Diagnosis
+                </button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- Modal: Prescribe Medicine -->
+<div id="prescribeModal" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-lg w-full p-6 shadow-2xl border border-slate-200">
+        <div class="flex items-center justify-between pb-3 border-b border-slate-200">
+            <h3 class="text-base font-bold text-slate-900 flex items-center space-x-2">
+                <i class="fa-solid fa-pills text-indigo-600"></i>
+                <span>Prescribe Pharmaceutical Medicine</span>
+            </h3>
+            <button type="button" onclick="document.getElementById('prescribeModal').classList.add('hidden')" class="text-slate-400 hover:text-slate-600">
+                <i class="fa-solid fa-xmark text-lg"></i>
+            </button>
+        </div>
+        <form action="/doctor/patient/{{ patient.id }}/prescribe" method="POST" class="mt-4 space-y-4">
+            <div>
+                <label for="medicine_id" class="block text-xs font-bold uppercase text-slate-700 mb-1">Select Medicine from Pharmacy Stock:</label>
+                <select name="medicine_id" id="medicine_id" required class="w-full text-xs font-semibold rounded-xl border border-slate-300 p-2.5">
+                    {% for m in medicines %}
+                    <option value="{{ m.id }}">{{ m.generic_name }} ({{ m.category }} - Stock: {{ m.stock_quantity }} {{ m.unit }})</option>
+                    {% else %}
+                    <option disabled>No medicines in stock!</option>
+                    {% endfor %}
+                </select>
+            </div>
+
+            <div class="grid grid-cols-3 gap-3">
+                <div>
+                    <label for="dosage" class="block text-xs font-bold uppercase text-slate-700 mb-1">Dosage:</label>
+                    <input type="text" name="dosage" id="dosage" value="1g IV" required class="w-full text-xs font-semibold rounded-xl border border-slate-300 p-2.5">
+                </div>
+                <div>
+                    <label for="frequency" class="block text-xs font-bold uppercase text-slate-700 mb-1">Frequency:</label>
+                    <select name="frequency" id="frequency" required class="w-full text-xs font-semibold rounded-xl border border-slate-300 p-2.5">
+                        <option value="Every 8 Hours">Every 8 Hours</option>
+                        <option value="Every 12 Hours (BID)">Every 12 Hours (BID)</option>
+                        <option value="Once Daily (Morning)">Once Daily (Morning)</option>
+                        <option value="Continuous Infusion">Continuous Infusion</option>
+                        <option value="PRN As Needed">PRN As Needed</option>
+                    </select>
+                </div>
+                <div>
+                    <label for="route" class="block text-xs font-bold uppercase text-slate-700 mb-1">Route:</label>
+                    <select name="route" id="route" required class="w-full text-xs font-semibold rounded-xl border border-slate-300 p-2.5">
+                        <option value="IV">IV (Intravenous)</option>
+                        <option value="Oral">Oral</option>
+                        <option value="Subcutaneous">Subcutaneous</option>
+                        <option value="Inhalation">Inhalation</option>
+                    </select>
+                </div>
+            </div>
+
+            <div>
+                <label for="special_instructions" class="block text-xs font-bold uppercase text-slate-700 mb-1">Special Nurse Instructions:</label>
+                <input type="text" name="special_instructions" id="special_instructions" placeholder="e.g. Infuse over 30 mins, monitor blood pressure" class="w-full text-xs font-semibold rounded-xl border border-slate-300 p-2.5">
+            </div>
+
+            <div class="flex items-center justify-end space-x-2 pt-2">
+                <button type="button" onclick="document.getElementById('prescribeModal').classList.add('hidden')" class="px-4 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-100 rounded-xl transition">
+                    Cancel
+                </button>
+                <button type="submit" class="px-4 py-2 text-xs font-bold text-white bg-indigo-600 hover:bg-indigo-500 rounded-xl transition shadow">
+                    Create Prescription Order
+                </button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- Modal: Update Recovery Status & Vitals -->
+<div id="recoveryModal" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-lg w-full p-6 shadow-2xl border border-slate-200 max-h-[90vh] overflow-y-auto">
+        <div class="flex items-center justify-between pb-3 border-b border-slate-200">
+            <h3 class="text-base font-bold text-slate-900 flex items-center space-x-2">
+                <i class="fa-solid fa-heart-pulse text-emerald-600"></i>
+                <span>Update Recovery Status & Vitals</span>
+            </h3>
+            <button type="button" onclick="document.getElementById('recoveryModal').classList.add('hidden')" class="text-slate-400 hover:text-slate-600">
+                <i class="fa-solid fa-xmark text-lg"></i>
+            </button>
+        </div>
+        <form action="/doctor/patient/{{ patient.id }}/recovery" method="POST" class="mt-4 space-y-4">
+            <div class="grid grid-cols-2 gap-3">
+                <div>
+                    <label for="recovery_status_select" class="block text-xs font-bold uppercase text-slate-700 mb-1">Recovery Acuity Status:</label>
+                    <select name="status" id="recovery_status_select" required class="w-full text-xs font-semibold rounded-xl border border-slate-300 p-2.5">
+                        <option value="Critical" {% if patient.current_recovery_status == 'Critical' %}selected{% endif %}>Critical</option>
+                        <option value="Intensive Monitoring" {% if patient.current_recovery_status == 'Intensive Monitoring' %}selected{% endif %}>Intensive Monitoring</option>
+                        <option value="Guarded" {% if patient.current_recovery_status == 'Guarded' %}selected{% endif %}>Guarded</option>
+                        <option value="Stable" {% if patient.current_recovery_status == 'Stable' %}selected{% endif %}>Stable</option>
+                        <option value="Improving" {% if patient.current_recovery_status == 'Improving' %}selected{% endif %}>Improving</option>
+                        <option value="Discharge Ready" {% if patient.current_recovery_status == 'Discharge Ready' %}selected{% endif %}>Discharge Ready</option>
+                    </select>
+                </div>
+                <div>
+                    <label for="recovery_score_input" class="block text-xs font-bold uppercase text-slate-700 mb-1">Recovery Score (0 - 100%):</label>
+                    <input type="number" name="recovery_score" id="recovery_score_input" value="{{ patient.recovery_score }}" min="0" max="100" required class="w-full text-xs font-semibold rounded-xl border border-slate-300 p-2.5">
+                </div>
+            </div>
+
+            <div class="grid grid-cols-3 gap-3">
+                <div>
+                    <label for="heart_rate" class="block text-xs font-bold uppercase text-slate-700 mb-1">Heart Rate (bpm):</label>
+                    <input type="number" name="heart_rate" id="heart_rate" value="82" required class="w-full text-xs font-semibold rounded-xl border border-slate-300 p-2.5">
+                </div>
+                <div>
+                    <label for="systolic_bp" class="block text-xs font-bold uppercase text-slate-700 mb-1">Systolic BP (mmHg):</label>
+                    <input type="number" name="systolic_bp" id="systolic_bp" value="120" required class="w-full text-xs font-semibold rounded-xl border border-slate-300 p-2.5">
+                </div>
+                <div>
+                    <label for="diastolic_bp" class="block text-xs font-bold uppercase text-slate-700 mb-1">Diastolic BP (mmHg):</label>
+                    <input type="number" name="diastolic_bp" id="diastolic_bp" value="80" required class="w-full text-xs font-semibold rounded-xl border border-slate-300 p-2.5">
+                </div>
+            </div>
+
+            <div class="grid grid-cols-3 gap-3">
+                <div>
+                    <label for="spo2_percent" class="block text-xs font-bold uppercase text-slate-700 mb-1">SpO2 (%):</label>
+                    <input type="number" name="spo2_percent" id="spo2_percent" value="98" min="50" max="100" required class="w-full text-xs font-semibold rounded-xl border border-slate-300 p-2.5">
+                </div>
+                <div>
+                    <label for="temperature_c" class="block text-xs font-bold uppercase text-slate-700 mb-1">Temp (&deg;C):</label>
+                    <input type="number" step="0.1" name="temperature_c" id="temperature_c" value="36.8" required class="w-full text-xs font-semibold rounded-xl border border-slate-300 p-2.5">
+                </div>
+                <div>
+                    <label for="respiratory_rate" class="block text-xs font-bold uppercase text-slate-700 mb-1">Resp Rate (/min):</label>
+                    <input type="number" name="respiratory_rate" id="respiratory_rate" value="16" required class="w-full text-xs font-semibold rounded-xl border border-slate-300 p-2.5">
+                </div>
+            </div>
+
+            <div class="grid grid-cols-2 gap-3">
+                <div>
+                    <label for="consciousness_level" class="block text-xs font-bold uppercase text-slate-700 mb-1">Consciousness Level:</label>
+                    <select name="consciousness_level" id="consciousness_level" required class="w-full text-xs font-semibold rounded-xl border border-slate-300 p-2.5">
+                        <option value="Alert">Alert & Oriented</option>
+                        <option value="Voice Responsive">Voice Responsive</option>
+                        <option value="Pain Responsive">Pain Responsive</option>
+                        <option value="Unresponsive / Sedated">Unresponsive / Sedated</option>
+                    </select>
+                </div>
+                <div>
+                    <label for="ventilator_support_select" class="block text-xs font-bold uppercase text-slate-700 mb-1">Ventilator Support:</label>
+                    <select name="ventilator_support" id="ventilator_support_select" class="w-full text-xs font-semibold rounded-xl border border-slate-300 p-2.5">
+                        <option value="0" {% if patient.ventilator_support == 0 %}selected{% endif %}>No (Room Air / Mask)</option>
+                        <option value="1" {% if patient.ventilator_support == 1 %}selected{% endif %}>Yes (Mechanical Ventilation)</option>
+                    </select>
+                </div>
+            </div>
+
+            <div>
+                <label for="clinical_summary" class="block text-xs font-bold uppercase text-slate-700 mb-1">Clinical Round Summary:</label>
+                <textarea name="clinical_summary" id="clinical_summary" rows="2" placeholder="e.g. Patient ambulating well, pain controlled, vitals stable" class="w-full text-xs font-semibold rounded-xl border border-slate-300 p-2.5"></textarea>
+            </div>
+
+            <div class="flex items-center justify-end space-x-2 pt-2">
+                <button type="button" onclick="document.getElementById('recoveryModal').classList.add('hidden')" class="px-4 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-100 rounded-xl transition">
+                    Cancel
+                </button>
+                <button type="submit" class="px-4 py-2 text-xs font-bold text-white bg-emerald-600 hover:bg-emerald-500 rounded-xl transition shadow">
+                    Save Recovery & Vitals Entry
+                </button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- Modal: Administer Medicine Dose -->
+<div id="administerModal" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl border border-slate-200">
+        <div class="flex items-center justify-between pb-3 border-b border-slate-200">
+            <h3 class="text-base font-bold text-slate-900 flex items-center space-x-2">
+                <i class="fa-solid fa-user-nurse text-teal-600"></i>
+                <span>Log Medicine Dose Administered</span>
+            </h3>
+            <button type="button" onclick="document.getElementById('administerModal').classList.add('hidden')" class="text-slate-400 hover:text-slate-600">
+                <i class="fa-solid fa-xmark text-lg"></i>
+            </button>
+        </div>
+        <form action="/doctor/patient/{{ patient.id }}/administer-medicine" method="POST" class="mt-4 space-y-4">
+            <input type="hidden" name="prescription_id" id="administerPrescriptionId">
+
+            <div>
+                <span class="text-xs font-bold uppercase text-slate-500 block">Medicine:</span>
+                <span class="text-sm font-black text-slate-900 block" id="administerMedName"></span>
+            </div>
+
+            <div>
+                <label for="dose_given" class="block text-xs font-bold uppercase text-slate-700 mb-1">Dose Given:</label>
+                <input type="text" name="dose_given" id="dose_given" required class="w-full text-xs font-semibold rounded-xl border border-slate-300 p-2.5">
+            </div>
+
+            <div>
+                <label for="admin_notes" class="block text-xs font-bold uppercase text-slate-700 mb-1">Nurse Administration Remarks:</label>
+                <input type="text" name="notes" id="admin_notes" placeholder="e.g. Infused smoothly, patient tolerated well without reaction" class="w-full text-xs font-semibold rounded-xl border border-slate-300 p-2.5">
+            </div>
+
+            <div class="flex items-center justify-end space-x-2 pt-2">
+                <button type="button" onclick="document.getElementById('administerModal').classList.add('hidden')" class="px-4 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-100 rounded-xl transition">
+                    Cancel
+                </button>
+                <button type="submit" class="px-4 py-2 text-xs font-bold text-white bg-teal-600 hover:bg-teal-500 rounded-xl transition shadow">
+                    Confirm Dose Given
+                </button>
+            </div>
+        </form>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+    function openAdministerModal(prId, medName, dose) {
+        document.getElementById('administerPrescriptionId').value = prId;
+        document.getElementById('administerMedName').innerText = medName;
+        document.getElementById('dose_given').value = dose;
+        document.getElementById('administerModal').classList.remove('hidden');
+    }
+</script>
+{% endblock %}

@@ -1,0 +1,190 @@
+{% extends "base.html" %}
+
+{% block title %}Per-Room Nurse Management Roster{% endblock %}
+
+{% block nav_links %}
+<a href="/admin" class="px-3 py-2 rounded-lg text-sm font-semibold text-slate-300 hover:text-white hover:bg-slate-800">
+    <i class="fa-solid fa-gauge-high mr-1.5"></i> Dashboard
+</a>
+<a href="/admin/beds" class="px-3 py-2 rounded-lg text-sm font-semibold text-slate-300 hover:text-white hover:bg-slate-800">
+    <i class="fa-solid fa-bed mr-1.5"></i> Bed Management
+</a>
+<a href="/admin/staff" class="px-3 py-2 rounded-lg text-sm font-semibold text-slate-300 hover:text-white hover:bg-slate-800">
+    <i class="fa-solid fa-user-doctor mr-1.5"></i> Staff Directory
+</a>
+<a href="/admin/room-nurses" class="px-3 py-2 rounded-lg text-sm font-semibold bg-slate-800 text-sky-400">
+    <i class="fa-solid fa-user-nurse mr-1.5"></i> Room Nurses
+</a>
+<a href="/admin/patients" class="px-3 py-2 rounded-lg text-sm font-semibold text-slate-300 hover:text-white hover:bg-slate-800">
+    <i class="fa-solid fa-hospital-user mr-1.5"></i> Patient Intake
+</a>
+<a href="/admin/medicines" class="px-3 py-2 rounded-lg text-sm font-semibold text-slate-300 hover:text-white hover:bg-slate-800">
+    <i class="fa-solid fa-pills mr-1.5"></i> Pharmacy Stock
+</a>
+{% endblock %}
+
+{% block content %}
+<div class="space-y-6">
+    <div class="flex flex-col sm:flex-row items-start sm:items-center justify-between pb-4 border-b border-slate-200">
+        <div>
+            <h1 class="text-2xl font-black text-slate-900 tracking-tight">Per-Room Nurse Assignment & Roster</h1>
+            <p class="text-sm text-slate-500 mt-1">Dedicated allocation of specialized nurses per hospital room across Day, Evening and Night shifts.</p>
+        </div>
+        <div class="mt-3 sm:mt-0">
+            <button type="button" onclick="document.getElementById('assignNurseModal').classList.remove('hidden')" class="px-4 py-2 bg-sky-600 hover:bg-sky-500 text-white rounded-xl text-xs font-bold transition shadow flex items-center space-x-1.5">
+                <i class="fa-solid fa-user-check"></i>
+                <span>Assign Nurse to Room</span>
+            </button>
+        </div>
+    </div>
+
+    <!-- Active Room Nurse Roster Table -->
+    <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+        <div class="px-6 py-4 border-b border-slate-200 bg-slate-50/50 flex items-center justify-between">
+            <h2 class="text-sm font-bold text-slate-900 flex items-center space-x-2">
+                <i class="fa-solid fa-door-open text-sky-600"></i>
+                <span>Current Room Assignments</span>
+            </h2>
+            <span class="text-xs text-slate-400">Tied directly to patient rooms & medication administration</span>
+        </div>
+        <div class="overflow-x-auto">
+            <table class="w-full text-left border-collapse text-xs">
+                <thead>
+                    <tr class="bg-slate-50 border-b border-slate-200 text-slate-600 uppercase font-bold tracking-wider">
+                        <th class="py-3 px-4">Room Number</th>
+                        <th class="py-3 px-4">Room Type & Floor</th>
+                        <th class="py-3 px-4">Bed Capacity</th>
+                        <th class="py-3 px-4">Assigned Room Nurse</th>
+                        <th class="py-3 px-4">Shift</th>
+                        <th class="py-3 px-4">Assignment Status</th>
+                        <th class="py-3 px-4">Clinical Handover Notes</th>
+                        <th class="py-3 px-4 text-right">Actions</th>
+                    </tr>
+                </thead>
+                <tbody class="divide-y divide-slate-100">
+                    {% for a in assignments %}
+                    <tr class="hover:bg-slate-50/80 transition">
+                        <td class="py-3.5 px-4 font-mono font-bold text-slate-900">
+                            {{ a.room_number }}
+                        </td>
+                        <td class="py-3.5 px-4">
+                            <span class="font-semibold text-slate-800">{{ a.room_type }}</span>
+                            <span class="text-slate-500 text-[11px] block">Floor {{ a.floor }}</span>
+                        </td>
+                        <td class="py-3.5 px-4 font-semibold text-slate-700">
+                            {{ a.total_beds }} Beds
+                        </td>
+                        <td class="py-3.5 px-4">
+                            {% if a.nurse_name %}
+                            <div class="font-bold text-slate-800 flex items-center space-x-1.5">
+                                <i class="fa-solid fa-user-nurse text-teal-600"></i>
+                                <span>{{ a.nurse_name }}</span>
+                            </div>
+                            <span class="font-mono text-[10px] text-slate-400">{{ a.staff_code }}</span>
+                            {% else %}
+                            <span class="text-amber-600 font-semibold italic"><i class="fa-solid fa-triangle-exclamation mr-1"></i> No Nurse Assigned</span>
+                            {% endif %}
+                        </td>
+                        <td class="py-3.5 px-4">
+                            {% if a.shift %}
+                            <span class="px-2 py-0.5 rounded text-[11px] font-bold
+                                {% if a.shift == 'Day' %}bg-sky-100 text-sky-800
+                                {% elif a.shift == 'Evening' %}bg-indigo-100 text-indigo-800
+                                {% else %}bg-purple-100 text-purple-800{% endif %}">
+                                {{ a.shift }} Shift
+                            </span>
+                            {% else %}
+                            <span class="text-slate-400">&mdash;</span>
+                            {% endif %}
+                        </td>
+                        <td class="py-3.5 px-4">
+                            {% if a.assignment_status == 'Active' %}
+                            <span class="inline-flex items-center px-2 py-0.5 rounded text-[10px] font-bold bg-emerald-100 text-emerald-800">
+                                <span class="w-1.5 h-1.5 rounded-full bg-emerald-500 mr-1.5"></span> Active
+                            </span>
+                            {% else %}
+                            <span class="text-slate-400">&mdash;</span>
+                            {% endif %}
+                        </td>
+                        <td class="py-3.5 px-4 text-slate-600 max-w-xs truncate">
+                            {{ a.notes or 'Routine vitals & medicine round' }}
+                        </td>
+                        <td class="py-3.5 px-4 text-right">
+                            <button type="button" onclick="openReassignModal('{{ a.room_id }}', '{{ a.room_number }}')" class="px-2.5 py-1 text-[11px] font-semibold text-sky-700 hover:text-white hover:bg-sky-600 rounded border border-sky-200 transition">
+                                Reassign
+                            </button>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+<!-- Modal: Assign Nurse to Room -->
+<div id="assignNurseModal" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl border border-slate-200">
+        <div class="flex items-center justify-between pb-3 border-b border-slate-200">
+            <h3 class="text-base font-bold text-slate-900 flex items-center space-x-2">
+                <i class="fa-solid fa-user-nurse text-sky-600"></i>
+                <span>Assign Dedicated Room Nurse</span>
+            </h3>
+            <button type="button" onclick="document.getElementById('assignNurseModal').classList.add('hidden')" class="text-slate-400 hover:text-slate-600">
+                <i class="fa-solid fa-xmark text-lg"></i>
+            </button>
+        </div>
+        <form action="/admin/room-nurses/assign" method="POST" class="mt-4 space-y-4">
+            <div>
+                <label for="assign_room_id" class="block text-xs font-bold uppercase text-slate-700 mb-1">Target Room:</label>
+                <select name="room_id" id="assign_room_id" required class="w-full text-xs font-semibold rounded-xl border border-slate-300 p-2.5">
+                    {% for r in rooms %}
+                    <option value="{{ r.id }}">{{ r.room_number }} ({{ r.room_type }}, Floor {{ r.floor }})</option>
+                    {% endfor %}
+                </select>
+            </div>
+
+            <div>
+                <label for="assign_nurse_id" class="block text-xs font-bold uppercase text-slate-700 mb-1">Select On-Duty Nurse:</label>
+                <select name="nurse_id" id="assign_nurse_id" required class="w-full text-xs font-semibold rounded-xl border border-slate-300 p-2.5">
+                    {% for n in nurses %}
+                    <option value="{{ n.id }}">{{ n.display_title }} ({{ n.staff_code }} - {{ n.department }})</option>
+                    {% endfor %}
+                </select>
+            </div>
+
+            <div>
+                <label for="assign_shift" class="block text-xs font-bold uppercase text-slate-700 mb-1">Roster Shift:</label>
+                <select name="shift" id="assign_shift" required class="w-full text-xs font-semibold rounded-xl border border-slate-300 p-2.5">
+                    <option value="Day">Day Shift (08:00 - 16:00)</option>
+                    <option value="Evening">Evening Shift (16:00 - 00:00)</option>
+                    <option value="Night">Night Shift (00:00 - 08:00)</option>
+                </select>
+            </div>
+
+            <div>
+                <label for="assign_notes" class="block text-xs font-bold uppercase text-slate-700 mb-1">Special Room Care Notes:</label>
+                <input type="text" name="notes" id="assign_notes" placeholder="e.g. ICU-101 high ventilator monitoring & 2hr vitals" class="w-full text-xs font-semibold rounded-xl border border-slate-300 p-2.5">
+            </div>
+
+            <div class="flex items-center justify-end space-x-2 pt-2">
+                <button type="button" onclick="document.getElementById('assignNurseModal').classList.add('hidden')" class="px-4 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-100 rounded-xl transition">
+                    Cancel
+                </button>
+                <button type="submit" class="px-4 py-2 text-xs font-bold text-white bg-sky-600 hover:bg-sky-500 rounded-xl transition shadow">
+                    Save Room Assignment
+                </button>
+            </div>
+        </form>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+    function openReassignModal(roomId, roomNumber) {
+        document.getElementById('assign_room_id').value = roomId;
+        document.getElementById('assignNurseModal').classList.remove('hidden');
+    }
+</script>
+{% endblock %}

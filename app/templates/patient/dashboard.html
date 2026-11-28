@@ -1,0 +1,281 @@
+{% extends "base.html" %}
+
+{% block title %}Patient Inpatient Health Portal{% endblock %}
+
+{% block nav_links %}
+<span class="px-3 py-2 rounded-lg text-sm font-semibold bg-slate-800 text-sky-400">
+    <i class="fa-solid fa-hospital-user mr-1.5"></i> Inpatient Portal
+</span>
+{% endblock %}
+
+{% block content %}
+<div class="space-y-6">
+    <!-- Header Greeting & Patient Identification (Zero PII) -->
+    <div class="bg-gradient-to-r from-sky-900 via-slate-900 to-sky-950 text-white rounded-3xl p-6 md:p-8 shadow-xl relative overflow-hidden">
+        <div class="flex flex-col md:flex-row items-start md:items-center justify-between gap-6 relative z-10">
+            <div>
+                <div class="flex items-center space-x-2">
+                    <span class="px-3 py-1 rounded-full text-xs font-bold bg-sky-500/30 text-sky-300 border border-sky-400/30">
+                        <i class="fa-solid fa-shield-halved mr-1"></i> Secure De-Identified Inpatient Record
+                    </span>
+                    <span class="font-mono text-xs text-sky-300">Admission #{{ patient.id }}</span>
+                </div>
+                <h1 class="text-3xl font-black tracking-tight mt-2 flex items-center space-x-3">
+                    <span class="font-mono">{{ patient.patient_code }}</span>
+                </h1>
+                <p class="text-sm text-sky-200 mt-1">
+                    Demographic Summary: <span class="font-semibold text-white">{{ patient.biological_sex }}</span> &bull; Age Bracket: <span class="font-semibold text-white">{{ patient.age_group }}</span> &bull; Blood Group: <span class="font-semibold text-white">{{ patient.blood_group }}</span>
+                </p>
+            </div>
+
+            <!-- Recovery Gauge Widget -->
+            <div class="bg-white/10 backdrop-blur-md rounded-2xl p-5 border border-white/20 min-w-[280px]">
+                <div class="flex items-center justify-between">
+                    <span class="text-xs font-bold uppercase tracking-wider text-sky-200">Clinical Recovery Status</span>
+                    <span class="font-mono text-xl font-black text-white">{{ patient.recovery_score }}%</span>
+                </div>
+                <div class="w-full bg-slate-800/80 rounded-full h-3.5 mt-2 overflow-hidden p-0.5 border border-white/10">
+                    <div class="h-full rounded-full transition-all duration-500 {% if patient.recovery_score < 40 %}bg-rose-500{% elif patient.recovery_score < 70 %}bg-amber-400{% else %}bg-emerald-400{% endif %}"
+                         style="width: {{ patient.recovery_score }}%"></div>
+                </div>
+                <div class="mt-2 flex items-center justify-between text-xs">
+                    <span class="font-bold text-white">{{ patient.current_recovery_status }}</span>
+                    <span class="text-sky-300 text-[11px]">
+                        {% if patient.recovery_score >= 80 %}Target Discharge Approaching
+                        {% elif patient.recovery_score >= 50 %}Steady Clinical Progress
+                        {% else %}Active Stabilization{% endif %}
+                    </span>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Facility Location & Assigned Healthcare Team Grid -->
+    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        <!-- Room & Bed -->
+        <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm">
+            <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400 block">Your Hospital Location:</span>
+            <div class="mt-1 flex items-baseline space-x-2">
+                <span class="text-xl font-black text-slate-900">Room {{ patient.room_number or 'Assigned' }}</span>
+                <span class="text-xs font-bold text-sky-600 font-mono">{{ patient.bed_number }}</span>
+            </div>
+            <p class="text-xs text-slate-500 mt-1">{{ patient.room_type }} &bull; Floor {{ patient.floor }}</p>
+        </div>
+
+        <!-- Attending Doctor -->
+        <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm">
+            <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400 block">Attending Physician:</span>
+            <div class="mt-1 text-sm font-black text-slate-900 flex items-center space-x-1.5">
+                <i class="fa-solid fa-user-doctor text-sky-600"></i>
+                <span>{{ patient.primary_doc_name or 'Medical Team' }}</span>
+            </div>
+            <p class="text-xs text-slate-500 mt-1">{{ patient.primary_doc_dept or 'Internal Medicine' }}</p>
+        </div>
+
+        <!-- ICU Incharge -->
+        <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm">
+            <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400 block">ICU Intensivist Doctor:</span>
+            {% if patient.is_icu %}
+            <div class="mt-1 text-sm font-black text-rose-700 flex items-center space-x-1.5">
+                <i class="fa-solid fa-heart-pulse text-rose-600"></i>
+                <span>{{ patient.icu_doc_name or 'Dr. Intensivist (ICU)' }}</span>
+            </div>
+            <p class="text-xs text-rose-600 mt-1 font-semibold">Continuous Critical Care Monitoring</p>
+            {% else %}
+            <div class="mt-1 text-sm font-semibold text-slate-600">General Inpatient Ward</div>
+            <p class="text-xs text-slate-400 mt-1">Non-ICU Care Level</p>
+            {% endif %}
+        </div>
+
+        <!-- Dedicated Room Nurse -->
+        <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm">
+            <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400 block">On-Duty Room Nurse:</span>
+            {% if assigned_nurse %}
+            <div class="mt-1 text-sm font-black text-teal-800 flex items-center space-x-1.5">
+                <i class="fa-solid fa-user-nurse text-teal-600"></i>
+                <span>{{ assigned_nurse.display_title }}</span>
+            </div>
+            <p class="text-xs text-teal-700 mt-1 font-semibold">{{ assigned_nurse.shift }} Shift Dedicated Nurse</p>
+            {% else %}
+            <div class="mt-1 text-sm font-semibold text-slate-600">Floor Nursing Station</div>
+            <p class="text-xs text-slate-400 mt-1">General Station Coverage</p>
+            {% endif %}
+        </div>
+    </div>
+
+    <!-- Core Patient Content: Prescribed Medications & Clinical Diagnoses -->
+    <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        <!-- Prescribed Medications & Dosage Schedule -->
+        <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-6">
+            <div class="flex items-center justify-between pb-3 border-b border-slate-200">
+                <h2 class="text-base font-bold text-slate-900 flex items-center space-x-2">
+                    <i class="fa-solid fa-pills text-indigo-600"></i>
+                    <span>Prescribed Medicine Schedule</span>
+                </h2>
+                <span class="text-xs font-bold text-indigo-700 font-mono">{{ prescriptions | length }} Active</span>
+            </div>
+            <p class="text-xs text-slate-500 mt-1">Medications currently administered by your assigned room nurse.</p>
+
+            <div class="mt-4 space-y-3">
+                {% for pr in prescriptions %}
+                <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200 text-xs">
+                    <div class="flex items-start justify-between">
+                        <div>
+                            <span class="font-bold text-slate-900 text-sm block">{{ pr.generic_name }}</span>
+                            <span class="text-slate-500 text-[11px]">{{ pr.med_category }} &bull; {{ pr.dosage_form }}</span>
+                        </div>
+                        <span class="px-2 py-0.5 rounded text-[10px] font-bold bg-emerald-100 text-emerald-800">
+                            {{ pr.status }}
+                        </span>
+                    </div>
+
+                    <div class="mt-2.5 flex items-center space-x-3 text-slate-700 font-medium">
+                        <span>Dosage: <strong class="text-slate-900">{{ pr.dosage }}</strong></span>
+                        <span>&bull;</span>
+                        <span>Timing: <strong class="text-slate-900">{{ pr.frequency }}</strong></span>
+                    </div>
+
+                    {% if pr.special_instructions %}
+                    <div class="mt-2 p-2 rounded-lg bg-indigo-50/70 border border-indigo-100 text-[11px] text-indigo-900">
+                        <i class="fa-solid fa-circle-info text-indigo-600 mr-1"></i>
+                        <span>{{ pr.special_instructions }}</span>
+                    </div>
+                    {% endif %}
+
+                    <span class="text-[10px] text-slate-400 block mt-2 font-mono">Prescribed by Dr. {{ pr.doctor_name }}</span>
+                </div>
+                {% else %}
+                <p class="text-slate-400 text-xs italic text-center py-6">No active medications prescribed.</p>
+                {% endfor %}
+            </div>
+
+            <!-- Recent Dose Administrations -->
+            {% if admin_logs %}
+            <div class="mt-6 pt-4 border-t border-slate-200">
+                <h3 class="text-xs font-bold uppercase text-slate-600 mb-2">Recent Nurse Administration Confirmation:</h3>
+                <div class="space-y-1.5 max-h-40 overflow-y-auto pr-1">
+                    {% for al in admin_logs %}
+                    <div class="p-2 rounded-lg bg-teal-50/60 border border-teal-100 text-[11px] flex items-center justify-between">
+                        <div>
+                            <span class="font-bold text-teal-900">{{ al.generic_name }}</span>
+                            <span class="text-teal-700 block text-[10px]">Administered by {{ al.nurse_name }}</span>
+                        </div>
+                        <span class="font-mono text-[10px] text-slate-400">{{ al.administered_at }}</span>
+                    </div>
+                    {% endfor %}
+                </div>
+            </div>
+            {% endif %}
+        </div>
+
+        <!-- Clinical Diagnoses & Medical Overview -->
+        <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-6">
+            <div class="flex items-center justify-between pb-3 border-b border-slate-200">
+                <h2 class="text-base font-bold text-slate-900 flex items-center space-x-2">
+                    <i class="fa-solid fa-file-waveform text-sky-600"></i>
+                    <span>Medical Diagnoses & Assessment</span>
+                </h2>
+                <span class="text-xs font-bold text-sky-700 font-mono">{{ diagnoses | length }} Recorded</span>
+            </div>
+            <p class="text-xs text-slate-500 mt-1">Official diagnostic classification and ongoing clinical findings.</p>
+
+            <div class="mt-4 space-y-3">
+                {% for d in diagnoses %}
+                <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200 text-xs">
+                    <div class="flex items-start justify-between">
+                        <span class="font-bold text-slate-900 text-sm">{{ d.diagnosis_title }}</span>
+                        <span class="font-mono text-[11px] px-2 py-0.5 rounded bg-sky-100 text-sky-800 font-bold">{{ d.icd_code }}</span>
+                    </div>
+
+                    <div class="mt-1 flex items-center space-x-2 text-[11px]">
+                        <span class="px-2 py-0.5 rounded bg-slate-200 text-slate-700 font-semibold">{{ d.category }}</span>
+                        <span class="px-2 py-0.5 rounded font-bold
+                            {% if d.severity == 'Critical' %}bg-rose-100 text-rose-800
+                            {% elif d.severity == 'Severe' %}bg-orange-100 text-orange-800
+                            {% else %}bg-slate-200 text-slate-700{% endif %}">
+                            Severity: {{ d.severity }}
+                        </span>
+                    </div>
+
+                    <p class="text-slate-600 mt-2 font-medium"><strong>Primary Symptoms:</strong> {{ d.symptoms_summary }}</p>
+
+                    {% if d.diagnostic_tests %}
+                    <p class="text-slate-500 mt-1 text-[11px]"><strong>Tests Performed:</strong> {{ d.diagnostic_tests }}</p>
+                    {% endif %}
+
+                    {% if d.clinical_notes %}
+                    <div class="mt-2 p-2.5 rounded-lg bg-white border border-slate-200 text-[11px] text-slate-700">
+                        <span class="font-bold text-slate-800 block mb-0.5">Doctor's Clinical Impression:</span>
+                        "{{ d.clinical_notes }}"
+                    </div>
+                    {% endif %}
+
+                    <span class="text-[10px] text-slate-400 block mt-2 font-mono">Assessed by Dr. {{ d.doctor_name }} &bull; {{ d.diagnosis_date }}</span>
+                </div>
+                {% else %}
+                <p class="text-slate-400 text-xs italic text-center py-6">No diagnostic records filed.</p>
+                {% endfor %}
+            </div>
+        </div>
+    </div>
+
+    <!-- Recovery Progression & Vitals Timeline -->
+    <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-6">
+        <div class="flex items-center justify-between pb-3 border-b border-slate-200">
+            <div>
+                <h2 class="text-base font-bold text-slate-900 flex items-center space-x-2">
+                    <i class="fa-solid fa-chart-line text-emerald-600"></i>
+                    <span>Recovery Progression & Vital Signs Timeline</span>
+                </h2>
+                <p class="text-xs text-slate-500 mt-0.5">Chronological record of recovery score improvements and physical signs.</p>
+            </div>
+            <span class="text-xs font-bold text-slate-500">{{ recovery_logs | length }} Historical Logs</span>
+        </div>
+
+        <div class="mt-4 space-y-3">
+            {% for rl in recovery_logs %}
+            <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200 text-xs flex flex-col md:flex-row items-start md:items-center justify-between gap-3">
+                <div class="flex-1">
+                    <div class="flex items-center space-x-2">
+                        <span class="px-2 py-0.5 rounded text-[11px] font-bold
+                            {% if rl.status == 'Critical' %}badge-critical
+                            {% elif rl.status == 'Intensive Monitoring' %}badge-monitoring
+                            {% elif rl.status == 'Guarded' %}badge-guarded
+                            {% elif rl.status == 'Stable' %}badge-stable
+                            {% elif rl.status == 'Improving' %}badge-improving
+                            {% elif rl.status == 'Discharge Ready' %}badge-ready
+                            {% else %}badge-discharged{% endif %}">
+                            {{ rl.status }}
+                        </span>
+                        <span class="font-bold font-mono text-slate-900">Score: {{ rl.recovery_score }}%</span>
+                        <span class="text-slate-400 text-[11px]">&bull; {{ rl.recorded_at }}</span>
+                    </div>
+
+                    {% if rl.clinical_summary %}
+                    <p class="text-slate-700 mt-1 text-[11px] italic">"{{ rl.clinical_summary }}"</p>
+                    {% endif %}
+                </div>
+
+                <!-- Vitals Summary Badges -->
+                <div class="flex flex-wrap items-center gap-2 text-[10px]">
+                    <span class="px-2 py-1 rounded bg-white border border-slate-200 font-mono font-bold text-slate-700">
+                        HR: {{ rl.heart_rate or '--' }} bpm
+                    </span>
+                    <span class="px-2 py-1 rounded bg-white border border-slate-200 font-mono font-bold text-slate-700">
+                        BP: {{ rl.systolic_bp or '--' }}/{{ rl.diastolic_bp or '--' }} mmHg
+                    </span>
+                    <span class="px-2 py-1 rounded bg-white border border-slate-200 font-mono font-bold text-slate-700">
+                        SpO2: {{ rl.spo2_percent or '--' }}%
+                    </span>
+                    <span class="px-2 py-1 rounded bg-white border border-slate-200 font-mono font-bold text-slate-700">
+                        Temp: {{ rl.temperature_c or '--' }} &deg;C
+                    </span>
+                </div>
+            </div>
+            {% else %}
+            <p class="text-slate-400 text-xs italic text-center py-6">No vital signs logs recorded.</p>
+            {% endfor %}
+        </div>
+    </div>
+</div>
+{% endblock %}

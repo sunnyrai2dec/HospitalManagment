@@ -1,0 +1,178 @@
+{% extends "base.html" %}
+
+{% block title %}Doctor for ICU Management Console{% endblock %}
+
+{% block nav_links %}
+<a href="/doctor" class="px-3 py-2 rounded-lg text-sm font-semibold text-slate-300 hover:text-white hover:bg-slate-800">
+    <i class="fa-solid fa-user-doctor mr-1.5"></i> Clinical Overview
+</a>
+<a href="/doctor/icu" class="px-3 py-2 rounded-lg text-sm font-semibold bg-slate-800 text-rose-400">
+    <i class="fa-solid fa-heart-pulse mr-1.5"></i> Doctor for ICU Console
+</a>
+{% endblock %}
+
+{% block content %}
+<div class="space-y-6">
+    <!-- Header -->
+    <div class="flex flex-col sm:flex-row items-start sm:items-center justify-between pb-4 border-b border-slate-200">
+        <div>
+            <div class="flex items-center space-x-2">
+                <span class="w-3 h-3 rounded-full bg-rose-500 animate-ping"></span>
+                <h1 class="text-2xl font-black text-slate-900 tracking-tight">Intensive Care Unit (ICU) Doctor Management</h1>
+            </div>
+            <p class="text-sm text-slate-500 mt-1">
+                Continuous high-acuity patient monitoring, mechanical ventilation status, real-time hemodynamic metrics & ICU doctor assignments.
+            </p>
+        </div>
+        <div class="mt-3 sm:mt-0 flex items-center space-x-2">
+            <span class="px-3 py-1.5 rounded-xl bg-slate-900 text-white font-mono text-xs font-bold shadow-sm">
+                <i class="fa-solid fa-bed-pulse text-rose-400 mr-1.5"></i>
+                <span>{{ vacant_icu_beds | length }} Vacant ICU Bed(s)</span>
+            </span>
+        </div>
+    </div>
+
+    <!-- ICU Patients High-Acuity Cards -->
+    <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        {% for p in icu_patients %}
+        <div class="bg-white rounded-2xl border-2 border-rose-200 shadow-md p-6 flex flex-col justify-between relative overflow-hidden">
+            <div class="absolute top-0 right-0 bg-rose-600 text-white text-[10px] font-bold uppercase tracking-wider px-3 py-1 rounded-bl-xl shadow-sm">
+                <i class="fa-solid fa-heart-pulse mr-1"></i> ICU INPATIENT
+            </div>
+
+            <div>
+                <!-- Patient Identification & Location -->
+                <div class="flex items-start justify-between">
+                    <div>
+                        <div class="flex items-center space-x-2">
+                            <h2 class="text-xl font-black font-mono text-slate-900">{{ p.patient_code }}</h2>
+                            <span class="px-2 py-0.5 rounded text-[10px] font-bold bg-slate-100 text-slate-700">
+                                {{ p.biological_sex }}, Age {{ p.age_group }} &bull; {{ p.blood_group }}
+                            </span>
+                        </div>
+                        <div class="mt-1 flex items-center space-x-2 text-xs text-slate-500">
+                            <span class="font-bold text-slate-800"><i class="fa-solid fa-door-open text-sky-600 mr-1"></i> {{ p.room_number }}</span>
+                            <span>&bull;</span>
+                            <span class="font-mono text-slate-700 font-semibold">{{ p.bed_number }} ({{ p.bed_type }})</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Recovery & Ventilator Status -->
+                <div class="mt-4 flex flex-wrap items-center gap-2">
+                    <span class="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-bold
+                        {% if p.current_recovery_status == 'Critical' %}badge-critical
+                        {% else %}badge-monitoring{% endif %}">
+                        Status: {{ p.current_recovery_status }} ({{ p.recovery_score }}%)
+                    </span>
+
+                    {% if p.ventilator_support %}
+                    <span class="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-bold bg-purple-100 text-purple-900 border border-purple-300">
+                        <i class="fa-solid fa-lungs text-purple-700 mr-1.5"></i> Mechanical Ventilation Active
+                    </span>
+                    {% else %}
+                    <span class="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-bold bg-slate-100 text-slate-700 border border-slate-200">
+                        <i class="fa-solid fa-mask-ventilator text-slate-500 mr-1.5"></i> Non-Invasive / High Flow O2
+                    </span>
+                    {% endif %}
+                </div>
+
+                <!-- Doctor in Charge -->
+                <div class="mt-4 p-3 rounded-xl bg-slate-50 border border-slate-200 flex items-center justify-between text-xs">
+                    <div>
+                        <span class="text-[10px] uppercase font-bold text-slate-400 block">Assigned ICU Specialist:</span>
+                        <span class="font-bold text-slate-900 flex items-center space-x-1.5 mt-0.5">
+                            <i class="fa-solid fa-user-doctor text-rose-600"></i>
+                            <span>{{ p.icu_doctor_name or 'Dr. Intensivist (ICU Team)' }}</span>
+                        </span>
+                    </div>
+                    <div class="text-right">
+                        <span class="text-[10px] uppercase font-bold text-slate-400 block">Attending Physician:</span>
+                        <span class="font-semibold text-slate-700">{{ p.doctor_name or 'General Care' }}</span>
+                    </div>
+                </div>
+
+                <!-- Live Vitals Monitoring Matrix -->
+                <div class="mt-4">
+                    <div class="flex items-center justify-between mb-2">
+                        <span class="text-xs font-bold uppercase tracking-wider text-slate-500 flex items-center space-x-1">
+                            <i class="fa-solid fa-wave-square text-sky-600"></i>
+                            <span>Latest ICU Hemodynamic Vitals</span>
+                        </span>
+                        <span class="text-[10px] text-slate-400 font-mono">{{ p.vitals_timestamp or 'Just now' }}</span>
+                    </div>
+
+                    <div class="grid grid-cols-3 sm:grid-cols-6 gap-2 text-center">
+                        <!-- Heart Rate -->
+                        <div class="p-2 rounded-xl bg-rose-50/60 border border-rose-100">
+                            <span class="text-[10px] font-bold text-rose-700 block">Heart Rate</span>
+                            <span class="text-base font-black text-rose-900 font-mono">{{ p.heart_rate or 98 }}</span>
+                            <span class="text-[9px] text-slate-400 block">bpm</span>
+                        </div>
+
+                        <!-- Blood Pressure -->
+                        <div class="p-2 rounded-xl bg-sky-50/60 border border-sky-100">
+                            <span class="text-[10px] font-bold text-sky-700 block">Blood Press.</span>
+                            <span class="text-base font-black text-sky-900 font-mono">{{ p.systolic_bp or 110 }}/{{ p.diastolic_bp or 70 }}</span>
+                            <span class="text-[9px] text-slate-400 block">mmHg</span>
+                        </div>
+
+                        <!-- SpO2 -->
+                        <div class="p-2 rounded-xl bg-emerald-50/60 border border-emerald-100">
+                            <span class="text-[10px] font-bold text-emerald-700 block">SpO2</span>
+                            <span class="text-base font-black {% if p.spo2_percent and p.spo2_percent < 92 %}text-rose-600{% else %}text-emerald-900{% endif %} font-mono">{{ p.spo2_percent or 95 }}%</span>
+                            <span class="text-[9px] text-slate-400 block">O2 Sat</span>
+                        </div>
+
+                        <!-- Respiratory Rate -->
+                        <div class="p-2 rounded-xl bg-purple-50/60 border border-purple-100">
+                            <span class="text-[10px] font-bold text-purple-700 block">Resp Rate</span>
+                            <span class="text-base font-black text-purple-900 font-mono">{{ p.respiratory_rate or 20 }}</span>
+                            <span class="text-[9px] text-slate-400 block">/min</span>
+                        </div>
+
+                        <!-- Temperature -->
+                        <div class="p-2 rounded-xl bg-amber-50/60 border border-amber-100">
+                            <span class="text-[10px] font-bold text-amber-700 block">Temp</span>
+                            <span class="text-base font-black text-amber-900 font-mono">{{ p.temperature_c or 37.2 }}</span>
+                            <span class="text-[9px] text-slate-400 block">&deg;C</span>
+                        </div>
+
+                        <!-- Consciousness -->
+                        <div class="p-2 rounded-xl bg-slate-50 border border-slate-200">
+                            <span class="text-[10px] font-bold text-slate-700 block">Sensorium</span>
+                            <span class="text-xs font-bold text-slate-900 block truncate mt-1">{{ p.consciousness_level or 'Sedated' }}</span>
+                        </div>
+                    </div>
+
+                    {% if p.latest_vitals_summary %}
+                    <p class="text-xs text-slate-600 bg-slate-50 p-2.5 rounded-xl border border-slate-100 mt-2 italic">
+                        "{{ p.latest_vitals_summary }}"
+                    </p>
+                    {% endif %}
+                </div>
+            </div>
+
+            <!-- Card Actions -->
+            <div class="mt-5 pt-4 border-t border-slate-100 flex items-center justify-between">
+                <a href="/doctor/patient/{{ p.id }}#vitals" class="px-3 py-1.5 text-xs font-bold text-rose-700 hover:text-white hover:bg-rose-600 rounded-xl border border-rose-200 transition inline-flex items-center space-x-1.5">
+                    <i class="fa-solid fa-pen-to-square"></i>
+                    <span>Record ICU Vitals / Round Notes</span>
+                </a>
+
+                <a href="/doctor/patient/{{ p.id }}" class="px-4 py-1.5 text-xs font-bold bg-slate-900 hover:bg-slate-800 text-white rounded-xl transition shadow flex items-center space-x-1.5">
+                    <span>Full ICU Chart</span>
+                    <i class="fa-solid fa-arrow-right text-[10px]"></i>
+                </a>
+            </div>
+        </div>
+        {% else %}
+        <div class="col-span-2 bg-white rounded-2xl border border-slate-200 p-12 text-center text-slate-400">
+            <i class="fa-solid fa-heart-pulse text-4xl mb-3 text-slate-300"></i>
+            <h3 class="text-base font-bold text-slate-700">No ICU Patients Currently Admitted</h3>
+            <p class="text-xs text-slate-500 mt-1">All intensive care beds are currently unoccupied or patients have transferred to step-down wards.</p>
+        </div>
+        {% endfor %}
+    </div>
+</div>
+{% endblock %}

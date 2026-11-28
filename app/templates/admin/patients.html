@@ -1,0 +1,265 @@
+{% extends "base.html" %}
+
+{% block title %}Patient Intake & Census (De-Identified){% endblock %}
+
+{% block nav_links %}
+<a href="/admin" class="px-3 py-2 rounded-lg text-sm font-semibold text-slate-300 hover:text-white hover:bg-slate-800">
+    <i class="fa-solid fa-gauge-high mr-1.5"></i> Dashboard
+</a>
+<a href="/admin/beds" class="px-3 py-2 rounded-lg text-sm font-semibold text-slate-300 hover:text-white hover:bg-slate-800">
+    <i class="fa-solid fa-bed mr-1.5"></i> Bed Management
+</a>
+<a href="/admin/staff" class="px-3 py-2 rounded-lg text-sm font-semibold text-slate-300 hover:text-white hover:bg-slate-800">
+    <i class="fa-solid fa-user-doctor mr-1.5"></i> Staff Directory
+</a>
+<a href="/admin/room-nurses" class="px-3 py-2 rounded-lg text-sm font-semibold text-slate-300 hover:text-white hover:bg-slate-800">
+    <i class="fa-solid fa-user-nurse mr-1.5"></i> Room Nurses
+</a>
+<a href="/admin/patients" class="px-3 py-2 rounded-lg text-sm font-semibold bg-slate-800 text-sky-400">
+    <i class="fa-solid fa-hospital-user mr-1.5"></i> Patient Intake
+</a>
+<a href="/admin/medicines" class="px-3 py-2 rounded-lg text-sm font-semibold text-slate-300 hover:text-white hover:bg-slate-800">
+    <i class="fa-solid fa-pills mr-1.5"></i> Pharmacy Stock
+</a>
+{% endblock %}
+
+{% block content %}
+<div class="space-y-6">
+    <div class="flex flex-col sm:flex-row items-start sm:items-center justify-between pb-4 border-b border-slate-200">
+        <div>
+            <h1 class="text-2xl font-black text-slate-900 tracking-tight">Patient Intake & Inpatient Census</h1>
+            <p class="text-sm text-slate-500 mt-1">Strictly de-identified registry. Auto-generates anonymous Patient Code & Patient Portal login PIN.</p>
+        </div>
+        <div class="mt-3 sm:mt-0">
+            <button type="button" onclick="document.getElementById('intakePatientModal').classList.remove('hidden')" class="px-4 py-2 bg-sky-600 hover:bg-sky-500 text-white rounded-xl text-xs font-bold transition shadow flex items-center space-x-1.5">
+                <i class="fa-solid fa-user-plus"></i>
+                <span>Admit New Patient</span>
+            </button>
+        </div>
+    </div>
+
+    {% if message %}
+    <div class="p-4 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-semibold flex items-center justify-between">
+        <span><i class="fa-solid fa-circle-check text-emerald-600 mr-2"></i> {{ message }}</span>
+        <button type="button" onclick="this.parentElement.style.display='none'" class="text-emerald-700 hover:text-emerald-950"><i class="fa-solid fa-xmark"></i></button>
+    </div>
+    {% endif %}
+
+    <!-- Patients List -->
+    <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+        <div class="overflow-x-auto">
+            <table class="w-full text-left border-collapse text-xs">
+                <thead>
+                    <tr class="bg-slate-50 border-b border-slate-200 text-slate-600 uppercase font-bold tracking-wider">
+                        <th class="py-3 px-4">Patient Code</th>
+                        <th class="py-3 px-4">Demographics (Zero PII)</th>
+                        <th class="py-3 px-4">Room & Bed</th>
+                        <th class="py-3 px-4">Admission Type</th>
+                        <th class="py-3 px-4">Primary Doctor</th>
+                        <th class="py-3 px-4">ICU Doctor</th>
+                        <th class="py-3 px-4">Recovery Status</th>
+                        <th class="py-3 px-4">Patient Login User</th>
+                        <th class="py-3 px-4 text-right">Actions</th>
+                    </tr>
+                </thead>
+                <tbody class="divide-y divide-slate-100">
+                    {% for p in patients %}
+                    <tr class="hover:bg-slate-50/80 transition">
+                        <td class="py-3.5 px-4 font-mono font-bold text-slate-900">
+                            {{ p.patient_code }}
+                        </td>
+                        <td class="py-3.5 px-4 text-slate-700">
+                            {{ p.biological_sex }}, Age {{ p.age_group }} &bull; <strong class="text-slate-900">{{ p.blood_group }}</strong>
+                        </td>
+                        <td class="py-3.5 px-4">
+                            {% if p.room_number %}
+                            <span class="font-bold text-slate-800">{{ p.room_number }}</span>
+                            <span class="text-slate-500 font-mono text-[11px]">({{ p.bed_number }})</span>
+                            {% else %}
+                            <span class="text-amber-600 italic">Discharged / No Bed</span>
+                            {% endif %}
+                        </td>
+                        <td class="py-3.5 px-4 text-slate-600 font-medium">
+                            {{ p.admission_type }}
+                        </td>
+                        <td class="py-3.5 px-4 text-slate-700">
+                            {{ p.primary_doc_name or 'Unassigned' }}
+                        </td>
+                        <td class="py-3.5 px-4">
+                            {% if p.is_icu %}
+                            <span class="text-rose-700 font-semibold flex items-center space-x-1">
+                                <i class="fa-solid fa-heart-pulse text-[10px]"></i>
+                                <span>{{ p.icu_doc_name or 'ICU Team' }}</span>
+                            </span>
+                            {% else %}
+                            <span class="text-slate-400">&mdash;</span>
+                            {% endif %}
+                        </td>
+                        <td class="py-3.5 px-4">
+                            <span class="inline-flex items-center px-2 py-0.5 rounded text-[11px] font-bold
+                                {% if p.current_recovery_status == 'Critical' %}badge-critical
+                                {% elif p.current_recovery_status == 'Intensive Monitoring' %}badge-monitoring
+                                {% elif p.current_recovery_status == 'Guarded' %}badge-guarded
+                                {% elif p.current_recovery_status == 'Stable' %}badge-stable
+                                {% elif p.current_recovery_status == 'Improving' %}badge-improving
+                                {% elif p.current_recovery_status == 'Discharge Ready' %}badge-ready
+                                {% else %}badge-discharged{% endif %}">
+                                {{ p.current_recovery_status }} ({{ p.recovery_score }}%)
+                            </span>
+                        </td>
+                        <td class="py-3.5 px-4 font-mono text-slate-600 font-semibold">
+                            {{ p.patient_username or 'pat_code' }}
+                        </td>
+                        <td class="py-3.5 px-4 text-right">
+                            {% if not p.discharge_date %}
+                            <form action="/admin/patients/discharge" method="POST" class="inline" onsubmit="return confirm('Discharge patient {{ p.patient_code }}? Bed will be marked for sanitization.')">
+                                <input type="hidden" name="patient_id" value="{{ p.id }}">
+                                <button type="submit" class="px-2.5 py-1 text-[11px] font-semibold text-rose-700 hover:text-white hover:bg-rose-600 rounded border border-rose-200 transition">
+                                    Discharge
+                                </button>
+                            </form>
+                            {% else %}
+                            <span class="text-[11px] text-slate-400">Discharged</span>
+                            {% endif %}
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+<!-- Modal: Intake Patient -->
+<div id="intakePatientModal" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-xl w-full p-6 shadow-2xl border border-slate-200 max-h-[90vh] overflow-y-auto">
+        <div class="flex items-center justify-between pb-3 border-b border-slate-200">
+            <div>
+                <h3 class="text-base font-bold text-slate-900 flex items-center space-x-2">
+                    <i class="fa-solid fa-hospital-user text-sky-600"></i>
+                    <span>Inpatient Admission Intake (Zero PII)</span>
+                </h3>
+                <span class="text-xs text-slate-400">Strictly de-identified. Automatically assigns anonymous ID & Bed.</span>
+            </div>
+            <button type="button" onclick="document.getElementById('intakePatientModal').classList.add('hidden')" class="text-slate-400 hover:text-slate-600">
+                <i class="fa-solid fa-xmark text-lg"></i>
+            </button>
+        </div>
+        <form action="/admin/patients/intake" method="POST" class="mt-4 space-y-4">
+            <div class="grid grid-cols-3 gap-3">
+                <div>
+                    <label for="age_group" class="block text-xs font-bold uppercase text-slate-700 mb-1">Age Bracket:</label>
+                    <select name="age_group" id="age_group" required class="w-full text-xs font-semibold rounded-xl border border-slate-300 p-2.5">
+                        <option value="18-29">18-29 years</option>
+                        <option value="30-45">30-45 years</option>
+                        <option value="46-60">46-60 years</option>
+                        <option value="61-75">61-75 years</option>
+                        <option value="75+">75+ years</option>
+                    </select>
+                </div>
+                <div>
+                    <label for="biological_sex" class="block text-xs font-bold uppercase text-slate-700 mb-1">Biological Sex:</label>
+                    <select name="biological_sex" id="biological_sex" required class="w-full text-xs font-semibold rounded-xl border border-slate-300 p-2.5">
+                        <option value="Male">Male</option>
+                        <option value="Female">Female</option>
+                        <option value="Other">Other</option>
+                    </select>
+                </div>
+                <div>
+                    <label for="blood_group" class="block text-xs font-bold uppercase text-slate-700 mb-1">Blood Group:</label>
+                    <select name="blood_group" id="blood_group" required class="w-full text-xs font-semibold rounded-xl border border-slate-300 p-2.5">
+                        <option value="O+">O+</option>
+                        <option value="O-">O-</option>
+                        <option value="A+">A+</option>
+                        <option value="A-">A-</option>
+                        <option value="B+">B+</option>
+                        <option value="B-">B-</option>
+                        <option value="AB+">AB+</option>
+                        <option value="AB-">AB-</option>
+                    </select>
+                </div>
+            </div>
+
+            <div class="grid grid-cols-2 gap-3">
+                <div>
+                    <label for="admission_type" class="block text-xs font-bold uppercase text-slate-700 mb-1">Admission Type:</label>
+                    <select name="admission_type" id="admission_type" required class="w-full text-xs font-semibold rounded-xl border border-slate-300 p-2.5">
+                        <option value="Emergency - ICU">Emergency - ICU</option>
+                        <option value="Urgent Inpatient">Urgent Inpatient</option>
+                        <option value="Planned Inpatient">Planned Inpatient</option>
+                    </select>
+                </div>
+                <div>
+                    <label for="bed_id" class="block text-xs font-bold uppercase text-slate-700 mb-1">Assign Vacant Bed:</label>
+                    <select name="bed_id" id="bed_id" required class="w-full text-xs font-semibold rounded-xl border border-slate-300 p-2.5">
+                        {% for vb in vacant_beds %}
+                        <option value="{{ vb.id }}">{{ vb.bed_number }} ({{ vb.room_number }} - {{ vb.room_type }})</option>
+                        {% else %}
+                        <option disabled>No vacant beds available! Free a bed first.</option>
+                        {% endfor %}
+                    </select>
+                </div>
+            </div>
+
+            <div class="grid grid-cols-2 gap-3">
+                <div>
+                    <label for="primary_doctor_id" class="block text-xs font-bold uppercase text-slate-700 mb-1">Attending Doctor:</label>
+                    <select name="primary_doctor_id" id="primary_doctor_id" required class="w-full text-xs font-semibold rounded-xl border border-slate-300 p-2.5">
+                        {% for d in doctors %}
+                        <option value="{{ d.id }}">{{ d.display_title }} ({{ d.department }})</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div>
+                    <label for="icu_doctor_id" class="block text-xs font-bold uppercase text-slate-700 mb-1">ICU Doctor (if ICU):</label>
+                    <select name="icu_doctor_id" id="icu_doctor_id" class="w-full text-xs font-semibold rounded-xl border border-slate-300 p-2.5">
+                        <option value="0">None (General Ward)</option>
+                        {% for d in doctors %}
+                        {% if d.is_icu_specialist %}
+                        <option value="{{ d.id }}">{{ d.display_title }} (ICU Specialist)</option>
+                        {% endif %}
+                        {% endfor %}
+                    </select>
+                </div>
+            </div>
+
+            <div class="grid grid-cols-2 gap-3">
+                <div>
+                    <label for="is_icu" class="block text-xs font-bold uppercase text-slate-700 mb-1">ICU Admission?</label>
+                    <select name="is_icu" id="is_icu" class="w-full text-xs font-semibold rounded-xl border border-slate-300 p-2.5">
+                        <option value="0">No (Standard Ward Inpatient)</option>
+                        <option value="1">Yes (Admit to Intensive Care)</option>
+                    </select>
+                </div>
+                <div>
+                    <label for="ventilator_support" class="block text-xs font-bold uppercase text-slate-700 mb-1">Ventilator Support?</label>
+                    <select name="ventilator_support" id="ventilator_support" class="w-full text-xs font-semibold rounded-xl border border-slate-300 p-2.5">
+                        <option value="0">No (Spontaneous Breathing)</option>
+                        <option value="1">Yes (Mechanical Ventilation Active)</option>
+                    </select>
+                </div>
+            </div>
+
+            <div class="grid grid-cols-2 gap-3">
+                <div>
+                    <label for="initial_diagnosis" class="block text-xs font-bold uppercase text-slate-700 mb-1">Initial Clinical Observation:</label>
+                    <input type="text" name="initial_diagnosis" id="initial_diagnosis" value="Inpatient Admission Workup & Monitoring" required class="w-full text-xs font-semibold rounded-xl border border-slate-300 p-2.5">
+                </div>
+                <div>
+                    <label for="icd_code" class="block text-xs font-bold uppercase text-slate-700 mb-1">ICD-10 Code:</label>
+                    <input type="text" name="icd_code" id="icd_code" value="Z03.89" required class="w-full text-xs font-semibold rounded-xl border border-slate-300 p-2.5 font-mono">
+                </div>
+            </div>
+
+            <div class="flex items-center justify-end space-x-2 pt-2">
+                <button type="button" onclick="document.getElementById('intakePatientModal').classList.add('hidden')" class="px-4 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-100 rounded-xl transition">
+                    Cancel
+                </button>
+                <button type="submit" class="px-4 py-2 text-xs font-bold text-white bg-sky-600 hover:bg-sky-500 rounded-xl transition shadow">
+                    Admit Patient & Generate Credentials
+                </button>
+            </div>
+        </form>
+    </div>
+</div>
+{% endblock %}

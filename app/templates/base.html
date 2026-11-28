@@ -1,0 +1,130 @@
+<!DOCTYPE html>
+<html lang="en" class="h-full bg-slate-50">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{% block title %}Hospital Management Portal{% endblock %} | MedSecure Portal</title>
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        medical: {
+                            50: '#f0f9ff',
+                            100: '#e0f2fe',
+                            500: '#0284c7',
+                            600: '#0369a1',
+                            700: '#075985',
+                            800: '#0c4a6e',
+                            900: '#082f49',
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+    <!-- FontAwesome CDN -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    <style>
+        .badge-critical { background-color: #fee2e2; color: #991b1b; border: 1px solid #fecaca; }
+        .badge-monitoring { background-color: #ffedd5; color: #9a3412; border: 1px solid #fed7aa; }
+        .badge-guarded { background-color: #fef9c3; color: #854d0e; border: 1px solid #fef08a; }
+        .badge-stable { background-color: #e0f2fe; color: #075985; border: 1px solid #bae6fd; }
+        .badge-improving { background-color: #dcfce7; color: #166534; border: 1px solid #bbf7d0; }
+        .badge-ready { background-color: #d1fae5; color: #065f46; border: 1px solid #a7f3d0; }
+        .badge-discharged { background-color: #f1f5f9; color: #475569; border: 1px solid #e2e8f0; }
+
+        .bed-vacant { border-color: #10b981; background-color: #f0fdf4; }
+        .bed-occupied { border-color: #f43f5e; background-color: #fff1f2; }
+        .bed-sanitizing { border-color: #f59e0b; background-color: #fffbeb; }
+        .bed-reserved { border-color: #8b5cf6; background-color: #faf5ff; }
+    </style>
+</head>
+<body class="h-full flex flex-col text-slate-800 antialiased font-sans">
+    <!-- Top Navigation Bar -->
+    <header class="bg-slate-900 text-white shadow-md sticky top-0 z-50">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="flex items-center justify-between h-16">
+                <!-- Brand Logo & De-Identification Badge -->
+                <div class="flex items-center space-x-3">
+                    <a href="/" class="flex items-center space-x-3 text-white hover:text-sky-300 transition">
+                        <div class="w-10 h-10 rounded-xl bg-gradient-to-tr from-sky-500 to-teal-400 flex items-center justify-center shadow-lg">
+                            <i class="fa-solid fa-hospital text-xl text-white"></i>
+                        </div>
+                        <div>
+                            <span class="font-bold text-lg tracking-tight">MedSecure</span>
+                            <span class="text-xs block text-sky-400 font-medium">Hospital & Clinical Portal</span>
+                        </div>
+                    </a>
+                    <span class="hidden md:inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold bg-emerald-900/80 text-emerald-300 border border-emerald-700">
+                        <i class="fa-solid fa-shield-halved mr-1.5 text-xs"></i> Zero PII / De-Identified
+                    </span>
+                </div>
+
+                <!-- Navigation Links depending on user role -->
+                <nav class="hidden md:flex items-center space-x-1">
+                    {% block nav_links %}
+                    <!-- Injected by child templates -->
+                    {% endblock %}
+                </nav>
+
+                <!-- User Profile / Session Status -->
+                <div class="flex items-center space-x-3">
+                    {% if user %}
+                    <div class="flex items-center space-x-2 text-right">
+                        <div>
+                            <div class="text-sm font-semibold text-slate-100 flex items-center justify-end">
+                                {% if user.role == 'admin' %}
+                                    <span class="px-2 py-0.5 text-xs font-bold bg-purple-900 text-purple-200 rounded mr-2">ADMIN</span>
+                                    {{ user.username }}
+                                {% elif user.role == 'doctor' %}
+                                    <span class="px-2 py-0.5 text-xs font-bold bg-blue-900 text-blue-200 rounded mr-2">DOCTOR</span>
+                                    {{ user.display_title or user.username }}
+                                {% elif user.role == 'nurse' %}
+                                    <span class="px-2 py-0.5 text-xs font-bold bg-teal-900 text-teal-200 rounded mr-2">NURSE</span>
+                                    {{ user.display_title or user.username }}
+                                {% elif user.role == 'patient' %}
+                                    <span class="px-2 py-0.5 text-xs font-bold bg-emerald-900 text-emerald-200 rounded mr-2">PATIENT</span>
+                                    {{ user.patient_code or user.username }}
+                                {% endif %}
+                            </div>
+                            <span class="text-xs text-slate-400">{{ user.department or 'Secure Inpatient Portal' }}</span>
+                        </div>
+                    </div>
+                    <a href="/logout" class="inline-flex items-center px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-800 hover:bg-rose-900/50 hover:text-rose-200 text-slate-300 border border-slate-700 transition">
+                        <i class="fa-solid fa-right-from-bracket mr-1.5"></i> Logout
+                    </a>
+                    {% else %}
+                    <a href="/login" class="inline-flex items-center px-4 py-2 rounded-lg text-xs font-semibold bg-sky-600 hover:bg-sky-500 text-white transition shadow">
+                        <i class="fa-solid fa-lock mr-1.5"></i> Portal Login
+                    </a>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <!-- Global Flash Alerts Banner -->
+    <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6">
+        {% block content %}{% endblock %}
+    </main>
+
+    <!-- Footer with Compliance and Security Notice -->
+    <footer class="bg-white border-t border-slate-200 py-4 mt-auto">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between text-xs text-slate-500">
+            <div class="flex items-center space-x-2">
+                <i class="fa-solid fa-lock text-sky-600"></i>
+                <span>HIPAA Safe Harbor Compliant &bull; All patient records strictly de-identified (No PII).</span>
+            </div>
+            <div class="mt-2 sm:mt-0 flex items-center space-x-4">
+                <span>FastAPI + SQLite Engine</span>
+                <span>Role-Based Access Control Active</span>
+            </div>
+        </div>
+    </footer>
+
+    {% block scripts %}{% endblock %}
+</body>
+</html>

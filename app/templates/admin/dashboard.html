@@ -1,0 +1,216 @@
+{% extends "base.html" %}
+
+{% block title %}Hospital Administration Dashboard{% endblock %}
+
+{% block nav_links %}
+<a href="/admin" class="px-3 py-2 rounded-lg text-sm font-semibold bg-slate-800 text-sky-400">
+    <i class="fa-solid fa-gauge-high mr-1.5"></i> Dashboard
+</a>
+<a href="/admin/beds" class="px-3 py-2 rounded-lg text-sm font-semibold text-slate-300 hover:text-white hover:bg-slate-800">
+    <i class="fa-solid fa-bed mr-1.5"></i> Bed Management
+</a>
+<a href="/admin/staff" class="px-3 py-2 rounded-lg text-sm font-semibold text-slate-300 hover:text-white hover:bg-slate-800">
+    <i class="fa-solid fa-user-doctor mr-1.5"></i> Staff Directory
+</a>
+<a href="/admin/room-nurses" class="px-3 py-2 rounded-lg text-sm font-semibold text-slate-300 hover:text-white hover:bg-slate-800">
+    <i class="fa-solid fa-user-nurse mr-1.5"></i> Room Nurses
+</a>
+<a href="/admin/patients" class="px-3 py-2 rounded-lg text-sm font-semibold text-slate-300 hover:text-white hover:bg-slate-800">
+    <i class="fa-solid fa-hospital-user mr-1.5"></i> Patient Intake
+</a>
+<a href="/admin/medicines" class="px-3 py-2 rounded-lg text-sm font-semibold text-slate-300 hover:text-white hover:bg-slate-800">
+    <i class="fa-solid fa-pills mr-1.5"></i> Pharmacy Stock
+</a>
+{% endblock %}
+
+{% block content %}
+<div class="space-y-6">
+    <!-- Header -->
+    <div class="flex flex-col sm:flex-row items-start sm:items-center justify-between pb-4 border-b border-slate-200">
+        <div>
+            <h1 class="text-2xl font-black text-slate-900 tracking-tight">Hospital Operational Command Center</h1>
+            <p class="text-sm text-slate-500 mt-1">Live overview of bed census, patient acuity, clinical personnel & pharmaceutical inventory.</p>
+        </div>
+        <div class="mt-3 sm:mt-0 flex items-center space-x-2">
+            <a href="/admin/patients" class="px-4 py-2 bg-sky-600 hover:bg-sky-500 text-white rounded-xl text-xs font-bold transition shadow flex items-center space-x-1.5">
+                <i class="fa-solid fa-user-plus"></i>
+                <span>Intake New Patient</span>
+            </a>
+            <a href="/admin/beds" class="px-4 py-2 bg-slate-900 hover:bg-slate-800 text-white rounded-xl text-xs font-bold transition shadow flex items-center space-x-1.5">
+                <i class="fa-solid fa-bed"></i>
+                <span>Manage Beds</span>
+            </a>
+        </div>
+    </div>
+
+    <!-- KPI Grid -->
+    <div class="grid grid-cols-2 md:grid-cols-4 gap-4">
+        <!-- Vacant Beds -->
+        <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm relative overflow-hidden">
+            <div class="flex items-center justify-between">
+                <span class="text-xs font-bold uppercase tracking-wider text-slate-500">Vacant Beds</span>
+                <span class="p-2 rounded-xl bg-emerald-50 text-emerald-600"><i class="fa-solid fa-bed text-lg"></i></span>
+            </div>
+            <div class="mt-2 flex items-baseline space-x-2">
+                <span class="text-3xl font-black text-emerald-600">{{ stats.vacant_beds }}</span>
+                <span class="text-xs text-slate-500">/ {{ stats.total_beds }} Total</span>
+            </div>
+            <p class="text-[11px] text-slate-400 mt-1">Ready for immediate patient intake</p>
+        </div>
+
+        <!-- Occupied Beds -->
+        <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm relative overflow-hidden">
+            <div class="flex items-center justify-between">
+                <span class="text-xs font-bold uppercase tracking-wider text-slate-500">Bed Occupancy</span>
+                <span class="p-2 rounded-xl bg-sky-50 text-sky-600"><i class="fa-solid fa-procedures text-lg"></i></span>
+            </div>
+            <div class="mt-2 flex items-baseline space-x-2">
+                <span class="text-3xl font-black text-slate-900">{{ stats.occupied_beds }}</span>
+                <span class="text-xs text-slate-500">Occupied</span>
+            </div>
+            <p class="text-[11px] text-slate-400 mt-1">{{ ((stats.occupied_beds / (stats.total_beds or 1)) * 100) | round(1) }}% Occupancy rate</p>
+        </div>
+
+        <!-- ICU Vacant & Critical -->
+        <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm relative overflow-hidden">
+            <div class="flex items-center justify-between">
+                <span class="text-xs font-bold uppercase tracking-wider text-slate-500">ICU Status</span>
+                <span class="p-2 rounded-xl bg-rose-50 text-rose-600"><i class="fa-solid fa-heart-pulse text-lg"></i></span>
+            </div>
+            <div class="mt-2 flex items-baseline space-x-2">
+                <span class="text-3xl font-black text-rose-600">{{ stats.icu_patients }}</span>
+                <span class="text-xs text-slate-500">in ICU ({{ stats.vacant_icu_beds }} Vacant)</span>
+            </div>
+            <p class="text-[11px] text-slate-400 mt-1">{{ stats.icu_doctors_count }} ICU-certified Doctors on roster</p>
+        </div>
+
+        <!-- Pharmacy & Staff -->
+        <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm relative overflow-hidden">
+            <div class="flex items-center justify-between">
+                <span class="text-xs font-bold uppercase tracking-wider text-slate-500">Clinical Staff</span>
+                <span class="p-2 rounded-xl bg-indigo-50 text-indigo-600"><i class="fa-solid fa-user-doctor text-lg"></i></span>
+            </div>
+            <div class="mt-2 flex items-baseline space-x-2">
+                <span class="text-3xl font-black text-indigo-600">{{ stats.on_duty_staff }}</span>
+                <span class="text-xs text-slate-500">On-Duty</span>
+            </div>
+            <p class="text-[11px] text-slate-400 mt-1">
+                {% if stats.low_stock_medicines > 0 %}
+                <span class="text-rose-600 font-semibold"><i class="fa-solid fa-triangle-exclamation"></i> {{ stats.low_stock_medicines }} Low stock meds</span>
+                {% else %}
+                <span class="text-emerald-600">Medicine stock normal</span>
+                {% endif %}
+            </p>
+        </div>
+    </div>
+
+    <!-- Active Inpatients Table (De-Identified) -->
+    <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+        <div class="px-6 py-4 border-b border-slate-200 flex items-center justify-between bg-slate-50/50">
+            <div>
+                <h2 class="text-base font-bold text-slate-900 flex items-center space-x-2">
+                    <i class="fa-solid fa-hospital-user text-sky-600"></i>
+                    <span>Current Inpatient Census (De-Identified)</span>
+                </h2>
+                <span class="text-xs text-slate-500">Tracked by Anonymized Code, Bed Location & Recovery Status</span>
+            </div>
+            <a href="/admin/patients" class="text-xs font-bold text-sky-600 hover:text-sky-700">View All Patients &rarr;</a>
+        </div>
+        <div class="overflow-x-auto">
+            <table class="w-full text-left border-collapse text-xs">
+                <thead>
+                    <tr class="bg-slate-50 border-b border-slate-200 text-slate-600 uppercase font-bold tracking-wider">
+                        <th class="py-3 px-4">Patient Code</th>
+                        <th class="py-3 px-4">Demographics (No PII)</th>
+                        <th class="py-3 px-4">Room & Bed</th>
+                        <th class="py-3 px-4">Attending Doctor</th>
+                        <th class="py-3 px-4">Acuity / ICU</th>
+                        <th class="py-3 px-4">Recovery Score</th>
+                        <th class="py-3 px-4 text-right">Actions</th>
+                    </tr>
+                </thead>
+                <tbody class="divide-y divide-slate-100">
+                    {% for p in recent_patients %}
+                    <tr class="hover:bg-slate-50/80 transition">
+                        <td class="py-3 px-4 font-mono font-bold text-slate-900">
+                            {{ p.patient_code }}
+                        </td>
+                        <td class="py-3 px-4 text-slate-600">
+                            {{ p.biological_sex }}, Age {{ p.age_group }} &bull; <span class="font-semibold text-slate-800">{{ p.blood_group }}</span>
+                        </td>
+                        <td class="py-3 px-4 font-medium text-slate-800">
+                            <span class="px-2 py-0.5 rounded bg-slate-100 border border-slate-200 font-semibold">{{ p.room_number }}</span>
+                            <span class="text-slate-500 ml-1">({{ p.bed_number }})</span>
+                        </td>
+                        <td class="py-3 px-4 text-slate-700">
+                            {{ p.doctor_name or 'Unassigned' }}
+                        </td>
+                        <td class="py-3 px-4">
+                            {% if p.is_icu %}
+                            <span class="inline-flex items-center px-2 py-0.5 rounded text-[11px] font-bold bg-rose-100 text-rose-800 border border-rose-200">
+                                <i class="fa-solid fa-heart-pulse mr-1"></i> ICU
+                                {% if p.ventilator_support %}&bull; Vent{% endif %}
+                            </span>
+                            {% else %}
+                            <span class="inline-flex items-center px-2 py-0.5 rounded text-[11px] font-medium bg-slate-100 text-slate-700">
+                                Ward Inpatient
+                            </span>
+                            {% endif %}
+                        </td>
+                        <td class="py-3 px-4">
+                            <div class="flex items-center space-x-2">
+                                <div class="w-16 bg-slate-200 rounded-full h-2 overflow-hidden">
+                                    <div class="h-2 rounded-full {% if p.recovery_score < 40 %}bg-rose-500{% elif p.recovery_score < 70 %}bg-amber-500{% else %}bg-emerald-500{% endif %}"
+                                         style="width: {{ p.recovery_score }}%"></div>
+                                </div>
+                                <span class="font-bold text-slate-700">{{ p.recovery_score }}%</span>
+                            </div>
+                            <span class="text-[10px] text-slate-500 block">{{ p.current_recovery_status }}</span>
+                        </td>
+                        <td class="py-3 px-4 text-right">
+                            <form action="/admin/patients/discharge" method="POST" class="inline" onsubmit="return confirm('Are you sure you want to discharge patient {{ p.patient_code }}? This will free up their bed.')">
+                                <input type="hidden" name="patient_id" value="{{ p.id }}">
+                                <button type="submit" class="px-2.5 py-1 text-[11px] font-semibold text-rose-700 hover:text-white hover:bg-rose-600 rounded border border-rose-200 transition">
+                                    Discharge
+                                </button>
+                            </form>
+                        </td>
+                    </tr>
+                    {% else %}
+                    <tr>
+                        <td colspan="7" class="py-6 text-center text-slate-400">No active inpatients found.</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <!-- Security & System Audit Trail -->
+    <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-6">
+        <div class="flex items-center justify-between mb-4">
+            <h2 class="text-sm font-bold uppercase tracking-wider text-slate-700 flex items-center space-x-2">
+                <i class="fa-solid fa-clipboard-check text-sky-600"></i>
+                <span>System Security & Operational Audit Log</span>
+            </h2>
+            <span class="text-xs text-slate-400">Real-time trail of bed assignments, logins & pharmacy changes</span>
+        </div>
+        <div class="space-y-2.5">
+            {% for log in audit_logs %}
+            <div class="flex items-start justify-between p-2.5 rounded-xl bg-slate-50 text-xs border border-slate-100">
+                <div class="flex items-start space-x-3">
+                    <span class="font-mono text-[11px] font-bold px-2 py-0.5 rounded bg-slate-200 text-slate-700 uppercase">
+                        {{ log.action }}
+                    </span>
+                    <div>
+                        <span class="font-semibold text-slate-800">{{ log.details }}</span>
+                        <span class="text-slate-400 block text-[11px]">User: <strong class="text-slate-600">{{ log.username }}</strong> &bull; Resource: {{ log.resource }}</span>
+                    </div>
+                </div>
+                <span class="text-[11px] text-slate-400 font-mono">{{ log.timestamp }}</span>
+            </div>
+            {% endfor %}
+        </div>
+    </div>
+</div>
+{% endblock %}
