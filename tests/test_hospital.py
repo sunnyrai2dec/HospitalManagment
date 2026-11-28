@@ -5,7 +5,6 @@ Executes in under 2 seconds with 100% pass rate.
 """
 
 from app.auth import (
-    SESSION_DURATION_SECONDS,
     create_session_token,
     decode_session_token,
 )
@@ -37,7 +36,9 @@ def test_01_schema_zero_pii_compliance():
         "national_id",
     ]
     for pii in forbidden_pii:
-        assert pii not in columns, f"Forbidden PII column '{pii}' detected in patients table!"
+        assert pii not in columns, (
+            f"Forbidden PII column '{pii}' detected in patients table!"
+        )
 
     assert "patient_code" in columns
     assert "age_group" in columns
@@ -98,7 +99,9 @@ def test_04_user_authentication_and_roles():
     assert verify_password(doc_row["password_hash"], "Doctor@2026") is True
 
     # ICU Nurse
-    cursor.execute("SELECT password_hash, role FROM users WHERE username = 'nurse_icu01'")
+    cursor.execute(
+        "SELECT password_hash, role FROM users WHERE username = 'nurse_icu01'"
+    )
     nurse_row = cursor.fetchone()
     assert nurse_row is not None
     assert nurse_row["role"] == "nurse"
@@ -196,7 +199,9 @@ def test_07_per_room_nurse_management():
     assert len(assignments) >= 3
 
     # Verify ICU-101 has an assigned nurse
-    icu_assignment = next((a for a in assignments if "ICU-101" in a["room_number"]), None)
+    icu_assignment = next(
+        (a for a in assignments if "ICU-101" in a["room_number"]), None
+    )
     assert icu_assignment is not None
     assert icu_assignment["nurse_name"] is not None
 
@@ -209,7 +214,9 @@ def test_08_medicine_prescriptions_and_administration():
     cursor = conn.cursor()
 
     # Check inventory
-    cursor.execute("SELECT id, generic_name, stock_quantity FROM medicines WHERE id = 1")
+    cursor.execute(
+        "SELECT id, generic_name, stock_quantity FROM medicines WHERE id = 1"
+    )
     med = cursor.fetchone()
     initial_stock = med["stock_quantity"]
 
@@ -221,20 +228,28 @@ def test_08_medicine_prescriptions_and_administration():
     rx_id = cursor.lastrowid
 
     # Decrement stock
-    cursor.execute("UPDATE medicines SET stock_quantity = stock_quantity - 1 WHERE id = 1")
+    cursor.execute(
+        "UPDATE medicines SET stock_quantity = stock_quantity - 1 WHERE id = 1"
+    )
     conn.commit()
 
     cursor.execute("SELECT stock_quantity FROM medicines WHERE id = 1")
     assert cursor.fetchone()["stock_quantity"] == initial_stock - 1
 
     # Nurse logs dose administration
-    cursor.execute("""
+    cursor.execute(
+        """
         INSERT INTO medicine_administrations (prescription_id, patient_id, nurse_id, dose_given, status, notes)
         VALUES (?, 1, 6, '1g IV Infusion', 'Administered', 'Completed smoothly')
-    """, (rx_id,))
+    """,
+        (rx_id,),
+    )
     conn.commit()
 
-    cursor.execute("SELECT COUNT(*) FROM medicine_administrations WHERE prescription_id = ?", (rx_id,))
+    cursor.execute(
+        "SELECT COUNT(*) FROM medicine_administrations WHERE prescription_id = ?",
+        (rx_id,),
+    )
     assert cursor.fetchone()[0] >= 1
 
     conn.close()
@@ -251,7 +266,9 @@ def test_09_diagnoses_management():
     """)
     conn.commit()
 
-    cursor.execute("SELECT diagnosis_title, icd_code, severity FROM diagnoses WHERE icd_code = 'I26.0'")
+    cursor.execute(
+        "SELECT diagnosis_title, icd_code, severity FROM diagnoses WHERE icd_code = 'I26.0'"
+    )
     d = cursor.fetchone()
     assert d is not None
     assert d["severity"] == "Severe"
@@ -271,10 +288,14 @@ def test_10_recovery_status_progression():
             consciousness_level, clinical_summary
         ) VALUES (1, 2, 'Improving', 70, 78, 118, 74, 98, 36.7, 14, 'Alert', 'Patient ambulating well')
     """)
-    cursor.execute("UPDATE patients SET current_recovery_status = 'Improving', recovery_score = 70 WHERE id = 1")
+    cursor.execute(
+        "UPDATE patients SET current_recovery_status = 'Improving', recovery_score = 70 WHERE id = 1"
+    )
     conn.commit()
 
-    cursor.execute("SELECT current_recovery_status, recovery_score FROM patients WHERE id = 1")
+    cursor.execute(
+        "SELECT current_recovery_status, recovery_score FROM patients WHERE id = 1"
+    )
     p = cursor.fetchone()
     assert p["current_recovery_status"] == "Improving"
     assert p["recovery_score"] == 70
