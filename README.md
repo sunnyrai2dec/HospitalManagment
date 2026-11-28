@@ -6,6 +6,26 @@ The platform provides mathematically verifiable de-identification, role-based ac
 
 ---
 
+## ℹ️ About MedSecure
+
+### Purpose & Vision
+In inpatient care and critical care environments, traditional electronic health record systems often struggle with two competing demands: **protecting patient confidentiality** and **ensuring fast, deterministic clinical coordination across specialized medical teams**.
+
+MedSecure solves this problem by combining an uncompromising **Zero-PII Privacy Model** with a high-performance clinical workflow engine:
+- **Zero Exposure of Personal Data**: By removing all direct patient identifiers (names, SSNs, contact numbers, street addresses) and utilizing categorical bucketing, the system guarantees zero PII leakage under HIPAA Safe Harbor rules.
+- **Holistic Relational Mapping**: Even without personal identifiers, every clinical event—from room and bed assignment to dedicated nurse shifts, doctor prescriptions, ICD-10 diagnostic entries, and vital sign logs—is seamlessly bound to an anonymous patient identity code (`PAT-YYYY-NNN`).
+- **Real-Time Operational Awareness**: Gives hospital administrators, attending doctors, intensive care teams, and room nurses distinct, role-tailored views into bed capacity, ventilator workloads, pharmaceutical stock levels, and recovery trajectories.
+
+### Core Value Propositions
+- **🛡️ Privacy by Design**: 18 HIPAA Safe Harbor identifiers eliminated at the architectural level.
+- **🛏️ Automated Bed State Transitions**: Dynamic Finite State Machine tracking `Vacant`, `Occupied`, `Sanitizing`, and `Reserved` statuses to eliminate bed assignment errors.
+- **🫁 Dedicated Doctor for ICU Console**: Purpose-built telemetry dashboard tracking mechanical ventilation mode, arterial blood pressures, SpO2, and sensorium.
+- **👩‍⚕️ Per-Room Nurse Scheduling**: Granular roster mapping dedicated nurses per hospital room and per shift (Day, Evening, Night).
+- **💊 Closed-Loop Medication Administration**: Real-time stock decrementing linked with physician orders and nurse administration timestamps.
+- **📈 Recovery Score & Progression**: Objective 0–100% recovery scoring paired with longitudinal vital sign trend tracking.
+
+---
+
 ## 1. Technical Architecture & Component Topology
 
 ```mermaid
